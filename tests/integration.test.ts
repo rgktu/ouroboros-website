@@ -35,7 +35,7 @@ afterAll(async () => {
 
 describe('Bootstrap and secure authentication against PostgreSQL', () => {
   it('seeds all ranks, exact faction leadership, no fake productive records, and is repeatable', async () => {
-    await seed();
+    await Promise.all([seed(), seed()]);
     expect(await db.rank.count()).toBe(12);
     expect(await db.faction.count()).toBe(16);
     expect((await db.faction.findUnique({ where: { name: 'Black Phytons' } }))?.leadership).toBe(

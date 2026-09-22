@@ -4,6 +4,7 @@ import { hashPassword, normalizeName } from '../src/auth/password.js';
 import { nameSchema, passwordSchema } from '../../shared/validation.js';
 import { audit } from '../src/services/audit.js';
 import { chatChannels } from '../../shared/chats.js';
+import { connectForSeed } from '../src/database/connection.js';
 
 export const factionSeeds = [
   ['Black Phytons', '@Pythons | Thomas'], ['Black M.S. Syndikate', '@NRW x Martin Snow'],
@@ -15,23 +16,24 @@ export const factionSeeds = [
 ];
 export async function seed() {
   await db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(812812)`;
     for (const channel of chatChannels) await tx.chatChannel.upsert({ where: { key: channel.key }, create: channel, update: { name: channel.name, description: channel.description } });
-    for (const name of permissionNames) await tx.permission.upsert({ where: { name }, create: { name }, update: {} });
+    await tx.permission.createMany({ data: permissionNames.map((name) => ({ name })), skipDuplicates: true });
     for (const [index, name] of ranks.entries()) {
       const rankId = index + 1;
       await tx.rank.upsert({ where: { id: rankId }, create: { id: rankId, name }, update: { name } });
-      await tx.rolePermission.deleteMany({ where: { rankId } });
-      await tx.rolePermission.createMany({ data: rankPermissions(rankId).map((permissionName) => ({ rankId, permissionName })) });
     }
+    await tx.rolePermission.deleteMany({ where: { rankId: { in: ranks.map((_, index) => index + 1) } } });
+    await tx.rolePermission.createMany({ data: ranks.flatMap((_, index) => rankPermissions(index + 1).map((permissionName) => ({ rankId: index + 1, permissionName }))) });
     // A persistent marker prevents reseeding renamed or archived faction records.
     const seeded = await tx.setting.findUnique({ where: { key: 'factionsSeeded' } });
     if (!seeded) {
-      for (const [name, leadership] of factionSeeds) await tx.faction.upsert({ where: { name }, create: { name, leadership }, update: {} });
+      await tx.faction.createMany({ data: factionSeeds.map(([name, leadership]) => ({ name, leadership })), skipDuplicates: true });
       await tx.setting.create({ data: { key: 'factionsSeeded', value: 'true' } });
     }
     await tx.setting.upsert({ where: { key: 'weeklyAmount' }, create: { key: 'weeklyAmount', value: '0' }, update: {} });
     await tx.setting.upsert({ where: { key: 'notice' }, create: { key: 'notice', value: '' }, update: {} });
-  }, { timeout: 30000 });
+  }, { maxWait: 30000, timeout: 60000 });
   if (await db.user.count() === 0) {
     if (!process.env.INITIAL_ADMIN_NAME || !process.env.INITIAL_ADMIN_PASSWORD) throw new Error('Set INITIAL_ADMIN_NAME and INITIAL_ADMIN_PASSWORD before the first seed.');
     const icName = nameSchema.parse(process.env.INITIAL_ADMIN_NAME);
@@ -41,9 +43,13 @@ export async function seed() {
       if (await tx.user.count()) return;
       const user = await tx.user.create({ data: { icName, normalizedName: normalizeName(icName), passwordHash, rankId: 12, mustChangePassword: true } });
       await audit(tx, null, { action: 'ACCOUNT_CREATE', area: 'users', entityType: 'users', entityId: user.id, description: `Erster Leadership-Zugang für ${icName} angelegt.` });
-    });
+    }, { maxWait: 30000, timeout: 60000 });
   }
 }
 if (process.argv[1]?.replaceAll('\\', '/').endsWith('/seed.ts')) {
-  seed().then(() => console.log('Ranks, permissions, factions and bootstrap verified.')).catch((error: unknown) => { console.error(error instanceof Error ? error.message : 'Seed failed'); process.exitCode = 1; }).finally(() => db.$disconnect());
+  connectForSeed(db)
+    .then(() => seed())
+    .then(() => console.log('Ranks, permissions, factions and bootstrap verified.'))
+    .catch((error: unknown) => { console.error(error instanceof Error ? error.message : 'Seed failed'); process.exitCode = 1; })
+    .finally(() => db.$disconnect());
 }

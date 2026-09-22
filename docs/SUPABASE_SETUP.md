@@ -10,9 +10,17 @@ Unter **Connect → Connection String → Session pooler** die PostgreSQL-URI ko
 (Port `5432`, Datenbank `postgres`) und das echte Datenbankpasswort einsetzen.
 Sonderzeichen im Passwort müssen URL-kodiert sein. Für dieses Setup wird dieselbe
 `DATABASE_URL` für Prisma und Migrationen verwendet: deshalb Session-Pooler, nicht
-Transaction-Pooler auf Port `6543`. Ein kleiner Prisma-Pool, beispielsweise
-`connection_limit=1`, begrenzt Verbindungen pro Vercel-Instanz; `sslmode=require` aktiviert TLS.
-Vorhandene Query-Parameter mit `&` erweitern, ansonsten mit `?` beginnen.
+Transaction-Pooler auf Port `6543`. Für Supabase ergänzt der Prisma-Client im Backend
+und im Seed automatisch `connection_limit=1`, `connect_timeout=30`, `pool_timeout=30`
+und `sslmode=require`, soweit diese Parameter noch nicht explizit gesetzt sind.
+Host, Port, Datenbank und Zugangsdaten bleiben erhalten. Die Prisma-Migrations-CLI
+verwendet weiterhin die unveränderte `DATABASE_URL`.
+
+Der Seed baut die Verbindung vor dem Schreiben auf. Bei vorübergehenden Prisma-
+Verbindungsfehlern P1001/P1002 versucht er dies höchstens dreimal. Schreibtransaktionen
+werden nicht automatisch wiederholt. Grunddaten werden gesammelt geschrieben;
+parallele Seeds werden per Datenbanksperre nacheinander ausgeführt.
+Siehe [Supabase: Prisma-Verbindungsfehler](https://supabase.com/docs/guides/database/prisma/prisma-troubleshooting).
 
 Siehe [Supabase-Verbindungen](https://supabase.com/docs/guides/database/connecting-to-postgres).
 
