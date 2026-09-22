@@ -33,11 +33,25 @@ const author = {
   select: { id: true, icName: true, rankId: true, rank: { select: { name: true } } },
 } as const;
 chatsRouter.get('/:channel/messages', async (req, res) => {
-  const { before, after } = z
-    .object({ before: z.string().uuid().optional(), after: z.string().uuid().optional() })
-    .strict()
-    .refine((q) => !(q.before && q.after))
-    .parse(req.query);
+  const before =
+  typeof req.query.before === 'string' &&
+  z.string().uuid().safeParse(req.query.before).success
+    ? req.query.before
+    : undefined;
+
+const after =
+  typeof req.query.after === 'string' &&
+  z.string().uuid().safeParse(req.query.after).success
+    ? req.query.after
+    : undefined;
+
+if (before && after) {
+  throw new AppError(
+    400,
+    'CURSOR',
+    'Es kann nur ein Nachrichtenzeiger verwendet werden.',
+  );
+}
   const channelId = String(res.locals.channelId);
   const cursor =
     before || after
