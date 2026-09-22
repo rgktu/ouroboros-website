@@ -13,6 +13,8 @@ const schema = z.object({
   HOST: z.string().default(process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1'),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   UPLOAD_DIR: z.string().default('server/uploads'),
+  SUPABASE_URL: z.string().url().optional(),
+  SUPABASE_SERVICE_ROLE_KEY: z.string().min(20).optional(),
   TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
 });
 export const env = schema.parse(process.env);
