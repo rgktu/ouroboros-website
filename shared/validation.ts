@@ -87,20 +87,82 @@ export const listQuerySchema = z
   .object({
     page: z.coerce.number().int().min(1).default(1),
     pageSize: z.coerce.number().int().min(1).max(100).default(20),
-    q: z.string().max(200).optional(),
-    status: z.string().max(40).optional(),
-    routeId: idSchema.optional(),
-    factionId: idSchema.optional(),
-    familyId: idSchema.optional(),
-    civilianId: idSchema.optional(),
-    memberId: idSchema.optional(),
-    week: z.coerce.number().int().min(1).max(53).optional(),
-    year: z.coerce.number().int().min(2020).max(2200).optional(),
-    rank: z.coerce.number().int().min(1).max(12).optional(),
-    relationship: z.string().max(40).optional(),
-    hasContact: z.enum(['yes', 'no']).optional(),
-    hasBusiness: z.enum(['yes', 'no']).optional(),
-    from: z.string().date().optional(),
-    to: z.string().date().optional(),
+
+    q: z
+      .preprocess(
+        (value) => (value === '' ? undefined : value),
+        z.string().max(200).optional(),
+      ),
+
+    status: z
+      .preprocess(
+        (value) => (value === '' ? undefined : value),
+        z.string().max(40).optional(),
+      ),
+
+    routeId: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      idSchema.optional(),
+    ),
+
+    factionId: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      idSchema.optional(),
+    ),
+
+    familyId: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      idSchema.optional(),
+    ),
+
+    civilianId: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      idSchema.optional(),
+    ),
+
+    memberId: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      idSchema.optional(),
+    ),
+
+    week: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.coerce.number().int().min(1).max(53).optional(),
+    ),
+
+    year: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.coerce.number().int().min(2020).max(2200).optional(),
+    ),
+
+    rank: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.coerce.number().int().min(1).max(12).optional(),
+    ),
+
+    relationship: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().max(40).optional(),
+    ),
+
+    hasContact: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.enum(['yes', 'no']).optional(),
+    ),
+
+    hasBusiness: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.enum(['yes', 'no']).optional(),
+    ),
+
+    from: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().date().optional(),
+    ),
+
+    to: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.string().date().optional(),
+    ),
   })
-  .strict();
+  .strip();
