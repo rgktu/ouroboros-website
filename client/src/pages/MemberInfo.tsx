@@ -1,0 +1,292 @@
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowUpRight, Plus, Pencil, Archive } from 'lucide-react';
+import { resourceMap, type PageData, type RecordData } from '../../../shared/resources';
+import { useAuth } from '../context/Auth';
+import { useQuery } from '../hooks/useQuery';
+import { api } from '../services/api';
+import { useToast } from '../context/Toast';
+import { RecordForm } from '../components/RecordForm';
+import { Attachments } from '../components/Attachments';
+import {
+  Badge,
+  Confirm,
+  Empty,
+  ErrorState,
+  PageHeading,
+  Pagination,
+  Skeleton,
+  dateTime,
+  dateOnly,
+  money,
+} from '../components/UI';
+
+export const infoSections = [
+  { key: 'rules', label: 'Regelwerk', description: 'Regeln und interne Vorgaben.' },
+  { key: 'sanctions', label: 'Sanktionsliste', description: 'Übersicht über mögliche Sanktionen.' },
+  { key: 'vehicles', label: 'Fahrzeuge', description: 'Unsere Fahrzeuge und deren Informationen.' },
+  { key: 'properties', label: 'Anwesen', description: 'Informationen über unsere Anwesen.' },
+  { key: 'concept', label: 'Konzept', description: 'Unser Organisationskonzept.' },
+];
+export function MemberInfo() {
+  const { section, id } = useParams();
+  const { can } = useAuth();
+  if (!can('memberInfo.view'))
+    return <ErrorState message="Keine Berechtigung für diesen Bereich." />;
+  if (!section)
+    return (
+      <>
+        <PageHeading
+          title="Mitgliederbereich"
+          eyebrow="OUROBOROS"
+          description="Interne Informationen"
+        />
+        <div className="workspace-cards info-cards">
+          {infoSections.map((s, i) => (
+            <Link className="workspace-card" key={s.key} to={`/member-info/${s.key}`}>
+              <span className="eyebrow">0{i + 1}</span>
+              <h2>{s.label}</h2>
+              <p>{s.description}</p>
+              <span className="workspace-card-action">
+                Öffnen <ArrowUpRight size={17} />
+              </span>
+            </Link>
+          ))}
+        </div>
+      </>
+    );
+  if (!infoSections.some((s) => s.key === section) || (section === 'sanctions' && id))
+    return <ErrorState message="Seite nicht gefunden." />;
+  return <InfoContent key={`${section}/${id ?? ''}`} section={section} id={id} />;
+}
+function InfoContent({ section, id }: { section: string; id?: string }) {
+  const { can } = useAuth();
+  const notify = useToast();
+  const navigate = useNavigate();
+  const resource = resourceMap[`info-${section}`];
+  const catalogue = section === 'sanctions';
+  const manage = !catalogue && can('memberInfo.manage');
+  const meta = infoSections.find((s) => s.key === section)!;
+  const [page, setPage] = useState(1);
+  const { data, error, loading, reload } = useQuery<PageData | RecordData>(
+    catalogue
+      ? `/member-info/sanctions?page=${page}`
+      : `/${resource.key}${id ? `/${id}` : `?page=${page}`}`,
+  );
+  const [editing, setEditing] = useState<RecordData | 'new' | null>(null);
+  const [removing, setRemoving] = useState<RecordData | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function remove() {
+    if (!removing || busy) return;
+    setBusy(true);
+    try {
+      await api(`/${resource.key}/${removing.id}`, { method: 'DELETE' });
+      setRemoving(null);
+      notify('Eintrag wurde archiviert.');
+      if (id) navigate(`/member-info/${section}`);
+      else reload();
+    } catch (e) {
+      notify((e as Error).message, true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const rows = !data ? [] : id ? [data as RecordData] : (data as PageData).items;
+  const actions = (row: RecordData) =>
+    manage && (
+      <div className="info-actions">
+        <button className="button secondary" onClick={() => setEditing(row)}>
+          <Pencil size={15} />
+          {section === 'concept' ? 'Konzept bearbeiten' : 'Bearbeiten'}
+        </button>
+        <button
+          className="icon-button"
+          aria-label={`${row.name} archivieren`}
+          onClick={() => setRemoving(row)}
+        >
+          <Archive size={17} />
+        </button>
+      </div>
+    );
+  return (
+    <>
+      <Link className="text-link" to={id ? `/member-info/${section}` : '/member-info'}>
+        ← {id ? meta.label : 'Mitgliederbereich'}
+      </Link>
+      <PageHeading
+        title={id && data ? (data as RecordData).name : meta.label}
+        eyebrow="MITGLIEDERBEREICH"
+        description={meta.description}
+        action={
+          manage && !id ? (
+            <button className="button secondary" onClick={() => setEditing('new')}>
+              <Plus size={16} />
+              {section === 'concept' ? 'Konzept hinterlegen' : 'Hinzufügen'}
+            </button>
+          ) : catalogue && can('sanction-catalog.manage') ? (
+            <Link className="button secondary" to="/sanction-catalog">
+              Katalog verwalten <ArrowUpRight size={16} />
+            </Link>
+          ) : undefined
+        }
+      />
+      {error ? (
+        <ErrorState message={error} retry={reload} />
+      ) : loading ? (
+        <Skeleton />
+      ) : !rows.length ? (
+        <Empty
+          title="Noch keine Informationen hinterlegt"
+          text="Freigegebene Informationen erscheinen hier."
+        />
+      ) : (
+        <div
+          className={
+            ['vehicles', 'properties'].includes(section) && !id
+              ? 'info-cards workspace-cards'
+              : 'info-articles'
+          }
+        >
+          {rows.map((row) => (
+            <article className="panel info-article" key={row.id}>
+              {['vehicles', 'properties'].includes(section) && !id ? (
+                <>
+                  {row._cover ? (
+                    <Link to={`/member-info/${section}/${row.id}`}>
+                      <img
+                        className="info-cover"
+                        src={`/api/attachments/${String(row._cover)}/file`}
+                        alt={row.name}
+                      />
+                    </Link>
+                  ) : null}
+                  <Badge value={row.status} />
+                  <h2>
+                    <Link to={`/member-info/${section}/${row.id}`}>{row.name}</Link>
+                  </h2>
+                  <p className="info-text">
+                    {section === 'vehicles' && row.availableFromRank
+                      ? `Verfügbar ab Rang ${String(row.availableFromRank)}`
+                      : String(row.description || row.location || row.model || '')}
+                  </p>
+                  <Link className="text-link" to={`/member-info/${section}/${row.id}`}>
+                    Informationen & Bilder <ArrowUpRight size={16} />
+                  </Link>
+                  {actions(row)}
+                </>
+              ) : (
+                <>
+                  <div className="info-article-heading">
+                    <div>
+                      {section === 'rules' && (
+                        <span className="eyebrow">
+                          {String(row.position).padStart(2, '0')} · {String(row.category)}
+                        </span>
+                      )}
+                      {!id && <h2>{row.name}</h2>}
+                    </div>
+                    {actions(row)}
+                  </div>
+                  {!catalogue && (manage || resource.images) && <Badge value={row.status} />}
+                  {row.description ? <p className="info-text">{String(row.description)}</p> : null}
+                  {catalogue ? (
+                    <dl className="info-facts">
+                      <div>
+                        <dt>Sanktion</dt>
+                        <dd>
+                          {money(row.amount)}
+                          {row.measure ? ` · ${String(row.measure)}` : ''}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>Kategorie</dt>
+                        <dd>{String(row.category || 'Allgemein')}</dd>
+                      </div>
+                    </dl>
+                  ) : (
+                    <>
+                      {section === 'concept' &&
+                        typeof row.url === 'string' &&
+                        /^https?:\/\//i.test(row.url) && (
+                          <a
+                            className="button primary"
+                            href={row.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            Konzept öffnen <ArrowUpRight size={17} />
+                          </a>
+                        )}
+                      <dl className="info-facts">
+                        {resource.fields
+                          .filter(
+                            (f) =>
+                              ![
+                                'name',
+                                'description',
+                                'url',
+                                'notes',
+                                'status',
+                                'position',
+                                'category',
+                              ].includes(f.key) && row[f.key],
+                          )
+                          .map((f) => (
+                            <div key={f.key}>
+                              <dt>{f.label}</dt>
+                              <dd>
+                                {f.kind === 'date'
+                                  ? dateOnly(String(row[f.key]))
+                                  : String(row[f.key])}
+                              </dd>
+                            </div>
+                          ))}
+                      </dl>
+                      {row.notes ? <p className="info-text muted">{String(row.notes)}</p> : null}
+                      <p className="info-meta">
+                        Erstellt von {String(row.authorName ?? 'Unbekannt')} · Zuletzt bearbeitet{' '}
+                        {dateTime(row.updatedAt)}
+                      </p>
+                      {resource.images && (
+                        <Attachments entityType={resource.key} entityId={row.id} manage={manage} />
+                      )}
+                    </>
+                  )}
+                </>
+              )}
+            </article>
+          ))}
+        </div>
+      )}
+      {!id && data && !loading && !error && (
+        <Pagination
+          page={page}
+          pageSize={(data as PageData).pageSize}
+          total={(data as PageData).total}
+          onChange={setPage}
+        />
+      )}
+      {editing && manage && (
+        <RecordForm
+          resource={resource}
+          record={editing === 'new' ? undefined : editing}
+          onClose={() => setEditing(null)}
+          onSaved={(row) => {
+            setEditing(null);
+            if (resource.images && !id) navigate(`/member-info/${section}/${row.id}`);
+            else reload();
+          }}
+        />
+      )}
+      {removing && (
+        <Confirm
+          title="Eintrag archivieren?"
+          text={`„${removing.name}“ wird aus dem Mitgliederbereich entfernt.`}
+          busy={busy}
+          onClose={() => setRemoving(null)}
+          onConfirm={() => void remove()}
+        />
+      )}
+    </>
+  );
+}

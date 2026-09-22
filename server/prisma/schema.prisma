@@ -1,0 +1,727 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Rank {
+  id          Int              @id
+  name        String           @unique
+  users       User[]
+  permissions RolePermission[]
+}
+
+model Permission {
+  name  String           @id
+  roles RolePermission[]
+  users UserPermission[]
+}
+
+model RolePermission {
+  rankId         Int
+  permissionName String
+  rank           Rank       @relation(fields: [rankId], references: [id], onDelete: Cascade)
+  permission     Permission @relation(fields: [permissionName], references: [name], onDelete: Cascade)
+
+  @@id([rankId, permissionName])
+}
+
+model UserPermission {
+  userId         String     @db.Uuid
+  permissionName String
+  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission     Permission @relation(fields: [permissionName], references: [name], onDelete: Cascade)
+
+  @@id([userId, permissionName])
+}
+
+model User {
+  id                 String           @id @default(uuid()) @db.Uuid
+  icName             String
+  normalizedName     String           @unique
+  passwordHash       String
+  rankId             Int
+  rank               Rank             @relation(fields: [rankId], references: [id])
+  status             String           @default("AKTIV")
+  mustChangePassword Boolean          @default(true)
+  note               String?
+  createdBy          String?
+  lastLogin          DateTime?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+  sessions           Session[]
+  permissions        UserPermission[]
+  auditLogs          AuditLog[]
+  chatMessages       ChatMessage[]
+  Member_userId      Member?          @relation("Member_userId")
+
+  @@index([status, rankId])
+}
+
+model Session {
+  id        String   @id @default(uuid()) @db.Uuid
+  tokenHash String   @unique
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String?  @db.Uuid
+  user        User?    @relation(fields: [userId], references: [id])
+  actorName   String
+  actorRank   Int
+  action      String
+  area        String
+  entityType  String
+  entityId    String
+  description String
+  beforeData  Json?
+  afterData   Json?
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+  @@index([area, action, actorRank])
+}
+
+model Attachment {
+  id           String    @id @default(uuid()) @db.Uuid
+  entityType   String
+  entityId     String    @db.Uuid
+  filename     String    @unique
+  originalName String
+  mimeType     String
+  size         Int
+  uploadedBy   String
+  createdAt    DateTime  @default(now())
+  deletedAt    DateTime?
+
+  @@index([entityType, entityId])
+}
+
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+model ContributionPayment {
+  id             String             @id @default(uuid()) @db.Uuid
+  contributionId String             @db.Uuid
+  contribution   WeeklyContribution @relation(fields: [contributionId], references: [id], onDelete: Restrict)
+  amount         Decimal            @db.Decimal(14, 2)
+  recordedBy     String
+  createdAt      DateTime           @default(now())
+
+  @@index([contributionId])
+  @@index([createdAt])
+}
+
+model ChatChannel {
+  id          String        @id @default(uuid()) @db.Uuid
+  key         String        @unique
+  name        String
+  description String
+  createdAt   DateTime      @default(now())
+  messages    ChatMessage[]
+}
+
+model ChatMessage {
+  id        String      @id @default(uuid()) @db.Uuid
+  channelId String      @db.Uuid
+  channel   ChatChannel @relation(fields: [channelId], references: [id], onDelete: Restrict)
+  authorId  String      @db.Uuid
+  author    User        @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  content   String      @db.VarChar(4000)
+  pinned    Boolean     @default(false)
+  createdAt DateTime    @default(now())
+
+  @@index([channelId, createdAt, id])
+}
+
+model MemberRule {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String
+  category    String    @default("ALLGEMEIN")
+  description String
+  priority    String    @default("NORMAL")
+  position    Int       @default(1)
+  status      String    @default("AKTIV")
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdBy   String?
+
+  @@index([status, deletedAt, createdAt])
+}
+
+model MemberVehicle {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String
+  model       String
+  availableFromRank Int?
+  plate       String?
+  color       String?
+  usage       String?
+  location    String?
+  status      String    @default("VERFÜGBAR")
+  description String?
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdBy   String?
+
+  @@index([status, deletedAt, createdAt])
+}
+
+model MemberProperty {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String
+  location    String
+  postalCode  String?
+  type        String?
+  description String?
+  usage       String?
+  status      String    @default("AKTIV")
+  notes       String?
+  accessRule  String?
+  contactName String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdBy   String?
+
+  @@index([status, deletedAt, createdAt])
+}
+
+model MemberConcept {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String
+  description String?
+  url         String
+  version     String?
+  date        DateTime?
+  notes       String?
+  status      String    @default("AKTIV")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdBy   String?
+
+  @@index([status, deletedAt, createdAt])
+}
+
+model Route {
+  id                      String            @id @default(uuid()) @db.Uuid
+  name                    String
+  location                String?
+  status                  String            @default("AKTIV")
+  description             String?
+  notes                   String?
+  createdAt               DateTime          @default(now())
+  updatedAt               DateTime          @updatedAt
+  deletedAt               DateTime?
+  createdBy               String?
+  Family_routeId          Family[]          @relation("Family_routeId")
+  Civilian_routeId        Civilian[]        @relation("Civilian_routeId")
+  Contact_routeId         Contact[]         @relation("Contact_routeId")
+  RouteRule_routeId       RouteRule[]       @relation("RouteRule_routeId")
+  ClothingRule_routeId    ClothingRule[]    @relation("ClothingRule_routeId")
+  Agreement_routeId       Agreement[]       @relation("Agreement_routeId")
+  WardenTask_routeId      WardenTask[]      @relation("WardenTask_routeId")
+  FactionBusiness_routeId FactionBusiness[] @relation("FactionBusiness_routeId")
+  FactionRoute_routeId    FactionRoute[]    @relation("FactionRoute_routeId")
+
+  @@index([status, deletedAt, createdAt])
+}
+
+model Family {
+  id                  String       @id @default(uuid()) @db.Uuid
+  name                String
+  contactName         String?
+  phone               String?
+  routeId             String?      @db.Uuid
+  route               Route?       @relation("Family_routeId", fields: [routeId], references: [id], onDelete: Restrict)
+  since               DateTime?
+  status              String       @default("AKTIV")
+  agreement           String?
+  incomingAmount      Decimal      @default(0) @db.Decimal(14, 2)
+  outgoingAmount      Decimal      @default(0) @db.Decimal(14, 2)
+  ourShare            String?
+  theirShare          String?
+  rhythm              String?
+  notes               String?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+  deletedAt           DateTime?
+  createdBy           String?
+  Agreement_familyId  Agreement[]  @relation("Agreement_familyId")
+  WardenTask_familyId WardenTask[] @relation("WardenTask_familyId")
+
+  @@index([routeId])
+  @@index([status, deletedAt, createdAt])
+}
+
+model Civilian {
+  id                    String       @id @default(uuid()) @db.Uuid
+  name                  String
+  phone                 String?
+  routeId               String?      @db.Uuid
+  route                 Route?       @relation("Civilian_routeId", fields: [routeId], references: [id], onDelete: Restrict)
+  activity              String?
+  since                 DateTime?
+  status                String       @default("AKTIV")
+  contribution          Decimal      @default(0) @db.Decimal(14, 2)
+  agreement             String?
+  notes                 String?
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+  deletedAt             DateTime?
+  createdBy             String?
+  Agreement_civilianId  Agreement[]  @relation("Agreement_civilianId")
+  WardenTask_civilianId WardenTask[] @relation("WardenTask_civilianId")
+
+  @@index([routeId])
+  @@index([status, deletedAt, createdAt])
+}
+
+model Contact {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String
+  affiliation String?
+  role        String?
+  phone       String?
+  radio       String?
+  routeId     String?   @db.Uuid
+  route       Route?    @relation("Contact_routeId", fields: [routeId], references: [id], onDelete: Restrict)
+  factionId   String?   @db.Uuid
+  faction     Faction?  @relation("Contact_factionId", fields: [factionId], references: [id], onDelete: Restrict)
+  status      String    @default("AKTIV")
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdBy   String?
+
+  @@index([routeId])
+  @@index([factionId])
+  @@index([status, deletedAt, createdAt])
+}
+
+model RouteRule {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String
+  routeId     String?   @db.Uuid
+  route       Route?    @relation("RouteRule_routeId", fields: [routeId], references: [id], onDelete: Restrict)
+  category    String?
+  description String?
+  rules       String?
+  status      String    @default("AKTIV")
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdBy   String?
+
+  @@index([routeId])
+  @@index([status, deletedAt, createdAt])
+}
+
+model ClothingRule {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String
+  routeId     String?   @db.Uuid
+  route       Route?    @relation("ClothingRule_routeId", fields: [routeId], references: [id], onDelete: Restrict)
+  description String?
+  rules       String?
+  status      String    @default("AKTIV")
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdBy   String?
+
+  @@index([routeId])
+  @@index([status, deletedAt, createdAt])
+}
+
+model Agreement {
+  id                          String            @id @default(uuid()) @db.Uuid
+  name                        String
+  counterparty                String
+  routeId                     String?           @db.Uuid
+  route                       Route?            @relation("Agreement_routeId", fields: [routeId], references: [id], onDelete: Restrict)
+  familyId                    String?           @db.Uuid
+  family                      Family?           @relation("Agreement_familyId", fields: [familyId], references: [id], onDelete: Restrict)
+  civilianId                  String?           @db.Uuid
+  civilian                    Civilian?         @relation("Agreement_civilianId", fields: [civilianId], references: [id], onDelete: Restrict)
+  factionId                   String?           @db.Uuid
+  faction                     Faction?          @relation("Agreement_factionId", fields: [factionId], references: [id], onDelete: Restrict)
+  type                        String?
+  ourShare                    String?
+  theirShare                  String?
+  amount                      Decimal           @default(0) @db.Decimal(14, 2)
+  rhythm                      String?
+  startsAt                    DateTime?
+  endsAt                      DateTime?
+  status                      String            @default("OFFEN")
+  description                 String?
+  notes                       String?
+  createdAt                   DateTime          @default(now())
+  updatedAt                   DateTime          @updatedAt
+  deletedAt                   DateTime?
+  createdBy                   String?
+  FactionBusiness_agreementId FactionBusiness[] @relation("FactionBusiness_agreementId")
+
+  @@index([routeId])
+  @@index([familyId])
+  @@index([civilianId])
+  @@index([factionId])
+  @@index([status, deletedAt, createdAt])
+}
+
+model WardenTask {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String
+  description String?
+  priority    String    @default("NORMAL")
+  dueAt       DateTime?
+  status      String    @default("OFFEN")
+  notes       String?
+  routeId     String?   @db.Uuid
+  route       Route?    @relation("WardenTask_routeId", fields: [routeId], references: [id], onDelete: Restrict)
+  familyId    String?   @db.Uuid
+  family      Family?   @relation("WardenTask_familyId", fields: [familyId], references: [id], onDelete: Restrict)
+  civilianId  String?   @db.Uuid
+  civilian    Civilian? @relation("WardenTask_civilianId", fields: [civilianId], references: [id], onDelete: Restrict)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdBy   String?
+
+  @@index([routeId])
+  @@index([familyId])
+  @@index([civilianId])
+  @@index([status, deletedAt, createdAt])
+}
+
+model WeeklyContribution {
+  id          String                @id @default(uuid()) @db.Uuid
+  memberId    String                @db.Uuid
+  member      Member                @relation("WeeklyContribution_memberId", fields: [memberId], references: [id], onDelete: Restrict)
+  week        Int
+  year        Int
+  expected    Decimal               @default(0) @db.Decimal(14, 2)
+  received    Decimal               @default(0) @db.Decimal(14, 2)
+  status      String                @default("OFFEN")
+  notes       String?
+  name        String
+  rank        Int
+  receivedAt  DateTime?
+  processedBy String?
+  completedAt DateTime?
+  payments    ContributionPayment[]
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+  deletedAt   DateTime?
+  createdBy   String?
+
+  @@unique([memberId, week, year])
+  @@index([memberId])
+  @@index([status, deletedAt, createdAt])
+}
+
+model Sanction {
+  id          String                @id @default(uuid()) @db.Uuid
+  name        String
+  memberId    String                @db.Uuid
+  member      Member                @relation("Sanction_memberId", fields: [memberId], references: [id], onDelete: Restrict)
+  catalogId   String?               @db.Uuid
+  catalog     SanctionCatalogEntry? @relation("Sanction_catalogId", fields: [catalogId], references: [id], onDelete: Restrict)
+  reason      String?
+  description String?
+  amount      Decimal               @default(0) @db.Decimal(14, 2)
+  received    Decimal               @default(0) @db.Decimal(14, 2)
+  dueAt       DateTime?
+  status      String                @default("OFFEN")
+  notes       String?
+  rank        Int
+  receivedAt  DateTime?
+  processedBy String?
+  completedAt DateTime?
+  payments    SanctionPayment[]
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+  deletedAt   DateTime?
+  createdBy   String?
+
+  @@index([memberId])
+  @@index([catalogId])
+  @@index([status, deletedAt, createdAt])
+}
+
+model SanctionPayment {
+  id          String   @id @default(uuid()) @db.Uuid
+  sanctionId  String   @db.Uuid
+  sanction    Sanction @relation(fields: [sanctionId], references: [id], onDelete: Restrict)
+  amount      Decimal  @db.Decimal(14, 2)
+  recordedBy  String
+  createdAt   DateTime @default(now())
+
+  @@index([sanctionId])
+  @@index([createdAt])
+}
+
+model SanctionCatalogEntry {
+  id                 String     @id @default(uuid()) @db.Uuid
+  name               String
+  category           String?
+  description        String?
+  amount             Decimal    @default(0) @db.Decimal(14, 2)
+  measure            String?
+  severity           String     @default("LEICHT")
+  status             String     @default("AKTIV")
+  notes              String?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+  deletedAt          DateTime?
+  createdBy          String?
+  Sanction_catalogId Sanction[] @relation("Sanction_catalogId")
+
+  @@index([status, deletedAt, createdAt])
+}
+
+model MoneyTakerTask {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String
+  description String?
+  priority    String    @default("NORMAL")
+  dueAt       DateTime?
+  status      String    @default("OFFEN")
+  notes       String?
+  memberId    String?   @db.Uuid
+  member      Member?   @relation("MoneyTakerTask_memberId", fields: [memberId], references: [id], onDelete: Restrict)
+  week        Int?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdBy   String?
+
+  @@index([memberId])
+  @@index([status, deletedAt, createdAt])
+}
+
+model Member {
+  id                          String               @id @default(uuid()) @db.Uuid
+  name                        String
+  rank                        Int                  @default(1)
+  phone                       String?
+  joinedAt                    DateTime?
+  status                      String               @default("AKTIV")
+  userId                      String?              @unique @db.Uuid
+  user                        User?                @relation("Member_userId", fields: [userId], references: [id], onDelete: Restrict)
+  notes                       String?
+  createdAt                   DateTime             @default(now())
+  updatedAt                   DateTime             @updatedAt
+  deletedAt                   DateTime?
+  createdBy                   String?
+  WeeklyContribution_memberId WeeklyContribution[] @relation("WeeklyContribution_memberId")
+  Sanction_memberId           Sanction[]           @relation("Sanction_memberId")
+  MoneyTakerTask_memberId     MoneyTakerTask[]     @relation("MoneyTakerTask_memberId")
+  LeadershipTask_memberId     LeadershipTask[]     @relation("LeadershipTask_memberId")
+  LeadershipDecision_memberId LeadershipDecision[] @relation("LeadershipDecision_memberId")
+
+  @@index([userId])
+  @@index([status, deletedAt, createdAt])
+}
+
+model Faction {
+  id                           String               @id @default(uuid()) @db.Uuid
+  name                         String
+  leadership                   String?
+  deputy                       String?
+  status                       String               @default("AKTIV")
+  description                  String?
+  relationship                 String               @default("UNBEKANNT")
+  relationshipDescription      String?
+  relationshipSince            DateTime?
+  lastIncident                 String?
+  notes                        String?
+  createdAt                    DateTime             @default(now())
+  updatedAt                    DateTime             @updatedAt
+  deletedAt                    DateTime?
+  createdBy                    String?
+  Contact_factionId            Contact[]            @relation("Contact_factionId")
+  Agreement_factionId          Agreement[]          @relation("Agreement_factionId")
+  FactionContact_factionId     FactionContact[]     @relation("FactionContact_factionId")
+  FactionBusiness_factionId    FactionBusiness[]    @relation("FactionBusiness_factionId")
+  FactionInformation_factionId FactionInformation[] @relation("FactionInformation_factionId")
+  FactionRoute_factionId       FactionRoute[]       @relation("FactionRoute_factionId")
+
+  @@unique([name])
+  @@index([status, deletedAt, createdAt])
+}
+
+model FactionContact {
+  id        String    @id @default(uuid()) @db.Uuid
+  name      String
+  factionId String    @db.Uuid
+  faction   Faction   @relation("FactionContact_factionId", fields: [factionId], references: [id], onDelete: Restrict)
+  role      String?
+  phone     String?
+  radio     String?
+  status    String    @default("AKTIV")
+  notes     String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  createdBy String?
+
+  @@index([factionId])
+  @@index([status, deletedAt, createdAt])
+}
+
+model FactionBusiness {
+  id          String     @id @default(uuid()) @db.Uuid
+  name        String
+  factionId   String     @db.Uuid
+  faction     Faction    @relation("FactionBusiness_factionId", fields: [factionId], references: [id], onDelete: Restrict)
+  description String?
+  routeId     String?    @db.Uuid
+  route       Route?     @relation("FactionBusiness_routeId", fields: [routeId], references: [id], onDelete: Restrict)
+  agreementId String?    @db.Uuid
+  agreement   Agreement? @relation("FactionBusiness_agreementId", fields: [agreementId], references: [id], onDelete: Restrict)
+  amount      Decimal    @default(0) @db.Decimal(14, 2)
+  share       String?
+  status      String     @default("AKTIV")
+  notes       String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  deletedAt   DateTime?
+  createdBy   String?
+
+  @@index([factionId])
+  @@index([routeId])
+  @@index([agreementId])
+  @@index([status, deletedAt, createdAt])
+}
+
+model FactionInformation {
+  id        String    @id @default(uuid()) @db.Uuid
+  name      String
+  factionId String    @db.Uuid
+  faction   Faction   @relation("FactionInformation_factionId", fields: [factionId], references: [id], onDelete: Restrict)
+  value     String?
+  category  String?
+  status    String    @default("AKTIV")
+  notes     String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  createdBy String?
+
+  @@index([factionId])
+  @@index([status, deletedAt, createdAt])
+}
+
+model FactionRoute {
+  id        String    @id @default(uuid()) @db.Uuid
+  name      String
+  factionId String    @db.Uuid
+  faction   Faction   @relation("FactionRoute_factionId", fields: [factionId], references: [id], onDelete: Restrict)
+  routeId   String    @db.Uuid
+  route     Route     @relation("FactionRoute_routeId", fields: [routeId], references: [id], onDelete: Restrict)
+  type      String    @default("NUTZT")
+  status    String    @default("AKTIV")
+  notes     String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  createdBy String?
+
+  @@unique([factionId, routeId])
+  @@index([factionId])
+  @@index([routeId])
+  @@index([status, deletedAt, createdAt])
+}
+
+model LeadershipTask {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String
+  description String?
+  priority    String    @default("NORMAL")
+  dueAt       DateTime?
+  status      String    @default("OFFEN")
+  notes       String?
+  memberId    String?   @db.Uuid
+  member      Member?   @relation("LeadershipTask_memberId", fields: [memberId], references: [id], onDelete: Restrict)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdBy   String?
+
+  @@index([memberId])
+  @@index([status, deletedAt, createdAt])
+}
+
+model LeadershipDecision {
+  id        String    @id @default(uuid()) @db.Uuid
+  name      String
+  decision  String?
+  date      DateTime?
+  memberId  String?   @db.Uuid
+  member    Member?   @relation("LeadershipDecision_memberId", fields: [memberId], references: [id], onDelete: Restrict)
+  status    String    @default("OFFEN")
+  notes     String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  createdBy String?
+
+  @@index([memberId])
+  @@index([status, deletedAt, createdAt])
+}
+
+model LeadershipMeeting {
+  id           String    @id @default(uuid()) @db.Uuid
+  name         String
+  date         DateTime
+  participants String?
+  topics       String?
+  result       String?
+  status       String    @default("GEPLANT")
+  notes        String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+  createdBy    String?
+
+  @@index([status, deletedAt, createdAt])
+}
+
+model LeadershipNote {
+  id        String    @id @default(uuid()) @db.Uuid
+  name      String
+  text      String?
+  priority  String    @default("NORMAL")
+  date      DateTime?
+  status    String    @default("AKTIV")
+  notes     String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  createdBy String?
+
+  @@index([status, deletedAt, createdAt])
+}
