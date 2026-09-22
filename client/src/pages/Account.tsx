@@ -4,7 +4,7 @@ import { useAuth } from '../context/Auth';
 import { useToast } from '../context/Toast';
 import { post } from '../services/api';
 import { PageHeading, Spinner } from '../components/UI';
-import logo from '../assets/logo.svg';
+import logo from '../assets/logo.png';
 export function Account({ forced = false }: { forced?: boolean }) {
   const { user, refresh, logout } = useAuth();
   const notify = useToast();

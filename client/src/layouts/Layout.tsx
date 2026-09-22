@@ -20,7 +20,7 @@ import {
 import { mainResources } from '../../../shared/resources';
 import { useAuth } from '../context/Auth';
 import { useToast } from '../context/Toast';
-import logo from '../assets/logo.svg';
+import logo from '../assets/logo.png';
 import { chatChannels, canChat } from '../../../shared/chats';
 import { infoSections } from '../pages/MemberInfo';
 

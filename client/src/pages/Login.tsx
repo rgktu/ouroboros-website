@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { ArrowRight, LockKeyhole, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/Auth';
 import { Spinner } from '../components/UI';
-import logo from '../assets/logo.svg';
+import logo from '../assets/logo.png';
 export function Login() {
   const { login, error: connectionError } = useAuth();
   const [name, setName] = useState('');

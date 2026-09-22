@@ -697,6 +697,8 @@ svg {
 .login-logo {
   width: 100px;
   height: 100px;
+  object-fit: contain;
+  mix-blend-mode: screen;
   display: block;
   margin: 0 auto 26px;
   filter: drop-shadow(0 0 22px #c6aa7019);
@@ -848,6 +850,7 @@ svg {
 }
 .forced-account > img {
   width: 65px;
+  mix-blend-mode: screen;
   margin-bottom: 28px;
 }
 .forced-account > .button {
@@ -878,6 +881,8 @@ svg {
 .brand img {
   width: 44px;
   height: 44px;
+  object-fit: contain;
+  mix-blend-mode: screen;
 }
 .brand > div {
   font-family: 'Manrope Variable', sans-serif;
