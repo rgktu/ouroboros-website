@@ -548,6 +548,7 @@ model Member {
 
 model Faction {
   id                           String               @id @default(uuid()) @db.Uuid
+  logo                         FactionLogo?
   name                         String
   leadership                   String?
   deputy                       String?
@@ -571,6 +572,18 @@ model Faction {
 
   @@unique([name])
   @@index([status, deletedAt, createdAt])
+}
+
+model FactionLogo {
+  id           String   @id @default(uuid()) @db.Uuid
+  factionId    String   @unique @db.Uuid
+  faction      Faction  @relation(fields: [factionId], references: [id], onDelete: Restrict)
+  filename     String   @unique
+  originalName String
+  mimeType     String
+  size         Int
+  uploadedBy   String
+  createdAt    DateTime @default(now())
 }
 
 model FactionContact {

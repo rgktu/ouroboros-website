@@ -40,6 +40,7 @@ const models = resources.map((resource) => {
       '  completedAt DateTime?',
     );
   if (resource.key === 'contributions') fields.push('  payments ContributionPayment[]');
+  if (resource.key === 'factions') fields.push('  logo FactionLogo?');
   const unique =
     resource.key === 'contributions'
       ? ['  @@unique([memberId, week, year])']
@@ -157,6 +158,17 @@ model Attachment {
   createdAt DateTime @default(now())
   deletedAt DateTime?
   @@index([entityType, entityId])
+}
+model FactionLogo {
+  id String @id @default(uuid()) @db.Uuid
+  factionId String @unique @db.Uuid
+  faction Faction @relation(fields: [factionId], references: [id], onDelete: Restrict)
+  filename String @unique
+  originalName String
+  mimeType String
+  size Int
+  uploadedBy String
+  createdAt DateTime @default(now())
 }
 model Setting {
   key String @id

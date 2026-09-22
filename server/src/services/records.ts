@@ -91,7 +91,7 @@ export async function decorate(
       if (row[field.key])
         row._labels[field.key] = names.get(String(row[field.key])) ?? 'Archivierter Eintrag';
   }
-  if (resource.images && results.length) {
+  if (resource.images && resource.key !== 'factions' && results.length) {
     const attachments = await db.attachment.findMany({
       where: {
         entityType: resource.key,
@@ -107,7 +107,7 @@ export async function decorate(
   }
   if (resource.key === 'factions' && results.length) {
     const factionIds = results.map((row) => row.id);
-    const [contacts, information] = await Promise.all([
+    const [contacts, information, logos] = await Promise.all([
       db.factionContact.groupBy({
         by: ['factionId'],
         where: { factionId: { in: factionIds }, deletedAt: null },
@@ -118,7 +118,12 @@ export async function decorate(
         where: { factionId: { in: factionIds }, deletedAt: null },
         _count: { _all: true },
       }),
+      db.factionLogo.findMany({
+        where: { factionId: { in: factionIds } },
+        select: { id: true, factionId: true },
+      }),
     ]);
+    for (const row of results) row._logo = logos.find((logo) => logo.factionId === row.id)?.id ?? null;
     for (const row of results)
       row._counts = {
         contacts: contacts.find((c) => c.factionId === row.id)?._count._all ?? 0,

@@ -1,8 +1,4 @@
 import { Router } from 'express';
-import multer from 'multer';
-import { randomUUID } from 'node:crypto';
-import { fileTypeFromBuffer } from 'file-type';
-import sharp from 'sharp';
 import { z } from 'zod';
 import { db } from '../database/client.js';
 import { resourceMap } from '../../../shared/resources.js';
@@ -12,12 +8,9 @@ import { AppError } from '../utils/errors.js';
 import { findRecord } from '../services/records.js';
 import { storage } from '../services/storage.js';
 import { audit } from '../services/audit.js';
+import { upload, prepareUpload } from '../services/upload.js';
 
 export const attachmentsRouter = Router();
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 0 },
-});
 const parentSchema = z.object({ entityType: z.string().max(60), entityId: idSchema }).strict();
 attachmentsRouter.get('/', async (req, res) => {
   const { entityType, entityId } = parentSchema
@@ -51,44 +44,11 @@ attachmentsRouter.post(
   upload.single('file'),
   async (req, res) => {
     const { entityType, entityId } = parentSchema.parse(req.params);
-    const file = req.file;
-    if (!file) throw new AppError(400, 'UPLOAD', 'Bitte eine Datei auswählen.');
-    const type = await fileTypeFromBuffer(file.buffer);
-    if (
-      !type ||
-      !['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(type.mime) ||
-      type.mime !== file.mimetype
-    )
-      throw new AppError(
-        400,
-        'FILE_TYPE',
-        'Erlaubt sind JPEG, PNG, WEBP und PDF mit passendem Dateiinhalt.',
-      );
-    let buffer = file.buffer;
-    let mimeType = type.mime;
-    let ext = type.ext;
-    if (type.mime.startsWith('image/')) {
-      try {
-        buffer = await sharp(buffer, { limitInputPixels: 40000000 })
-          .rotate()
-          .webp({ quality: 90 })
-          .toBuffer();
-      } catch {
-        throw new AppError(400, 'IMAGE', 'Dieses Bild ist beschädigt oder zu groß.');
-      }
-      mimeType = 'image/webp';
-      ext = 'webp';
-    }
-    const filename = `${randomUUID()}.${ext}`;
+    const { buffer, mimeType, filename, originalName } = await prepareUpload(req.file);
     await storage.put(filename, buffer);
     try {
       const record = await db.$transaction(async (tx) => {
         await findRecord(resourceMap[entityType], entityId, tx);
-        const originalName =
-          [...file.originalname]
-            .filter((c) => c.charCodeAt(0) >= 32 && c !== '/' && c !== '\\')
-            .join('')
-            .slice(0, 200) || 'Datei';
         const attachment = await tx.attachment.create({
           data: {
             entityType,

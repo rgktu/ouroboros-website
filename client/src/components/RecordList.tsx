@@ -4,6 +4,7 @@ import type { RecordData, Resource, Field } from '../../../shared/resources';
 import { ranks } from '../../../shared/permissions';
 import { Badge, dateOnly, money } from './UI';
 import { RouteCards } from './RouteCards';
+import { FactionLogo } from './FactionLogo';
 
 export function fieldValue(field: Field, row: RecordData) {
   const value = row[field.key];
@@ -67,7 +68,9 @@ export function RecordList({
         {rows.map((row) => (
           <Link className="record-card" key={row.id} to={`/${resource.key}/${row.id}`}>
             <div className={`card-visual ${resource.key === 'factions' ? 'faction-visual' : ''}`}>
-              {row._cover ? (
+              {resource.key === 'factions' ? (
+                <FactionLogo id={row.id} name={row.name} logo={typeof row._logo === 'string' ? row._logo : null} />
+              ) : row._cover ? (
                 <img src={`/api/attachments/${row._cover}/file`} alt={row.name} loading="lazy" />
               ) : (
                 <div className="card-emblem">

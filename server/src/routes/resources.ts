@@ -19,8 +19,10 @@ import { createWeek } from '../services/contributions.js';
 import { db } from '../database/client.js';
 import { AppError } from '../utils/errors.js';
 import { recordSanctionPayment } from '../services/records.js';
+import { factionLogosRouter } from './faction-logos.js';
 
 export const resourcesRouter = Router();
+resourcesRouter.use('/factions/:id/logo', factionLogosRouter);
 resourcesRouter.get('/options/:target', async (req, res) => {
   const { q, page } = z
     .object({ q: z.string().max(100).default(''), page: z.coerce.number().int().min(1).default(1) })

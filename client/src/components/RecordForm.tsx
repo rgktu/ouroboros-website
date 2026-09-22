@@ -13,6 +13,7 @@ import { RouteForm } from './RouteForm';
 import { wardenFormLayouts } from './wardenFormLayout';
 import { usePendingImages } from '../hooks/usePendingImages';
 import { Attachments } from './Attachments';
+import { FactionLogoEditor } from './FactionLogoEditor';
 
 interface Option {
   id: string;
@@ -148,6 +149,7 @@ function StandardRecordForm({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
   const [expanded, setExpanded] = useState(false);
+  const [logoChange, setLogoChange] = useState<File | null | undefined>();
   function close() {
     if (busy) return;
     if (persisted && saved.current) onSaved(saved.current);
@@ -175,6 +177,7 @@ function StandardRecordForm({
     if (busy) return;
     setErrors({});
     setFailure('');
+    let recordSaved = false;
     try {
       // Validate identically to the server; date transforms are serialized by JSON.
       const input =
@@ -194,8 +197,21 @@ function StandardRecordForm({
         ? await patch<RecordData>(`/${resource.key}/${saved.current.id}`, data)
         : await post<RecordData>(`/${resource.key}`, data);
       saved.current = result;
+      recordSaved = true;
       setPersisted(true);
       if (layout?.images) await pending.upload(resource.key, result.id);
+      if (resource.key === 'factions' && can('factions.manage') && logoChange !== undefined) {
+        if (logoChange === null) {
+          await api(`/factions/${result.id}/logo`, { method: 'DELETE' });
+          result._logo = null;
+        } else {
+          const body = new FormData();
+          body.append('file', logoChange);
+          const logo = await api<{ id: string }>(`/factions/${result.id}/logo`, { method: 'POST', body });
+          result._logo = logo.id;
+        }
+        setLogoChange(undefined);
+      }
       notify(`${resource.singular} wurde gespeichert.`);
       onSaved(result);
     } catch (e) {
@@ -206,7 +222,9 @@ function StandardRecordForm({
           setExpanded(true);
       } else {
         setFailure(
-          saved.current && layout?.images
+          resource.key === 'factions' && recordSaved && logoChange !== undefined
+            ? `Die Fraktion ist gespeichert. Das Logo konnte nicht geändert werden: ${(e as Error).message} Bitte erneut speichern.`
+            : saved.current && layout?.images
             ? `Der Eintrag ist gespeichert. ${(e as Error).message} Noch fehlende Bilder bleiben ausgewählt; erneut speichern setzt den Upload fort.`
             : (e as Error).message,
         );
@@ -317,6 +335,15 @@ function StandardRecordForm({
     >
       <form onSubmit={submit}>
         <fieldset className="compact-form-fields" disabled={busy}>
+          {resource.key === 'factions' && can('factions.manage') && (
+            <FactionLogoEditor
+              id={saved.current?.id ?? ''}
+              name={String(values.name ?? '')}
+              logo={typeof saved.current?._logo === 'string' ? saved.current._logo : null}
+              change={logoChange}
+              onChange={setLogoChange}
+            />
+          )}
           <div className="form-grid">
             {(layout
               ? layout.fields

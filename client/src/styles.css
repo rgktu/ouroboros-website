@@ -1913,6 +1913,35 @@ tbody tr:hover {
   height: 145px;
   background: radial-gradient(ellipse at center, #323232, #1b1b1b);
 }
+.faction-visual > .faction-logo-image {
+  object-fit: contain;
+  object-position: center;
+  padding: 18px 58px;
+}
+.faction-logo-editor {
+  margin-bottom: 24px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid #363636;
+}
+.faction-logo-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+.faction-logo-controls > .form-field {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.faction-logo-preview {
+  width: 180px;
+  flex: 0 0 180px;
+  border: 1px solid #363636;
+  border-radius: 6px;
+}
+.faction-logo-preview > .faction-logo-image {
+  padding: 16px;
+}
 .card-body {
   padding: 20px;
 }
