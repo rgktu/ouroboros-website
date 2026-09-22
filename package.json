@@ -26,7 +26,9 @@
     "start": "node server/dist/server/src/index.js"
   },
   "dependencies": {
-    "zod": "^3.25.76"
+    "zod": "^3.25.76",
+    "@vitejs/plugin-react": "^5.0.4",
+    "vite": "^7.1.12"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
@@ -46,8 +48,6 @@
     "tsx": "^4.20.6",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.46.0",
-    "@vitejs/plugin-react": "^5.0.4",
-    "vite": "^7.1.12",
     "@vercel/node": "^5.5.16",
     "vitest": "^3.2.4"
   }
