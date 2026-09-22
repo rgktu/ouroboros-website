@@ -264,12 +264,13 @@ export async function recordSanctionPayment(id: string, input: unknown, actor: S
       throw new AppError(400, 'AMOUNT', 'Die Zahlung darf den offenen Betrag nicht übersteigen.');
     const received = new Prisma.Decimal(String(before.received ?? 0)).plus(payment);
     const status = received.greaterThanOrEqualTo(String(before.amount)) ? 'BEZAHLT' : 'OFFEN';
+    const previousReceivedAt = before.receivedAt instanceof Date ? before.receivedAt : null;
     const after = await tx.sanction.update({
       where: { id },
       data: {
         received,
         status,
-        receivedAt: status === 'BEZAHLT' ? new Date() : before.receivedAt,
+        receivedAt: status === 'BEZAHLT' ? new Date() : previousReceivedAt,
         completedAt: status === 'BEZAHLT' ? new Date() : null,
         processedBy: actor.icName,
       },
