@@ -1,5 +1,5 @@
 {
-  "buildCommand": "npm run generate && (npx prisma migrate resolve --rolled-back 202609220006_announcements_and_pins || true) && npm run db:migrate && npm run db:seed && npm run build -w client",
+  "buildCommand": "npm run generate && (npx prisma migrate resolve --schema server/prisma/schema.prisma --rolled-back 202609220006_announcements_and_pins || true) && npm run db:migrate && npm run db:seed && npm run build -w client",
   "outputDirectory": "client/dist",
   "installCommand": "npm install",
   "functions": {
