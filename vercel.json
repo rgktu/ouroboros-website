@@ -1,5 +1,5 @@
 {
-  "buildCommand": "npm run generate && npm run build -w client",
+  "buildCommand": "npm run generate && npm run db:migrate && npm run db:seed && npm run build -w client",
   "outputDirectory": "client/dist",
   "installCommand": "npm install",
   "functions": {
