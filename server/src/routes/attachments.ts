@@ -20,7 +20,12 @@ const upload = multer({
 });
 const parentSchema = z.object({ entityType: z.string().max(60), entityId: idSchema }).strict();
 attachmentsRouter.get('/', async (req, res) => {
-  const query = parentSchema.parse(req.query);
+  const { entityType, entityId } = parentSchema
+    // Accept only this endpoint's Vercel rewrite metadata, never use it as a DB filter.
+    .extend({ path: z.literal('attachments').optional() })
+    .strict()
+    .parse(req.query);
+  const query = { entityType, entityId };
   const resource = resourceMap[query.entityType];
   if (!resource?.images) throw new AppError(404, 'NOT_FOUND', 'Akte nicht gefunden.');
   demand(req.user!, `${resource.key}.view`);

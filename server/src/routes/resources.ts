@@ -111,7 +111,11 @@ for (const resource of resources) {
       if (resource.group === 'info') demand(req.user!, 'memberInfo.manage');
       await findRecord(resource, id);
       const { page } = z
-        .object({ page: z.coerce.number().int().min(1).default(1) })
+        .object({
+          // Vercel's /api/:path* rewrite adds this routing parameter to the query.
+          path: z.literal(`${resource.key}/${id}/history`).optional(),
+          page: z.coerce.number().int().min(1).default(1),
+        })
         .strict()
         .parse(req.query);
       // Entity histories expose descriptions only. Raw before/after snapshots require audit.view.

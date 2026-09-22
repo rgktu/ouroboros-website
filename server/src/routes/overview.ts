@@ -184,6 +184,8 @@ overviewRouter.get('/search', async (req, res) => {
 overviewRouter.get('/audit-logs', requirePermission('audit.view'), async (req, res) => {
   const query = z
     .object({
+      // Vercel's /api/:path* rewrite adds this routing parameter to the query.
+      path: z.literal('audit-logs').optional(),
       page: z.coerce.number().int().min(1).default(1),
       q: z.string().max(200).optional(),
       area: z.string().max(60).optional(),
@@ -194,7 +196,7 @@ overviewRouter.get('/audit-logs', requirePermission('audit.view'), async (req, r
       from: z.string().date().optional(),
       to: z.string().date().optional(),
     })
-    .strip()
+    .strict()
     .parse(req.query);
   const where: Prisma.AuditLogWhereInput = {
     ...(query.q ? { description: { contains: query.q, mode: 'insensitive' } } : {}),
