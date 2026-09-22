@@ -16,6 +16,7 @@ import {
   Confirm,
   Empty,
   ErrorState,
+  Modal,
   PageHeading,
   Pagination,
   Skeleton,
