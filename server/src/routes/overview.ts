@@ -194,7 +194,7 @@ overviewRouter.get('/audit-logs', requirePermission('audit.view'), async (req, r
       from: z.string().date().optional(),
       to: z.string().date().optional(),
     })
-    .strict()
+    .strip()
     .parse(req.query);
   const where: Prisma.AuditLogWhereInput = {
     ...(query.q ? { description: { contains: query.q, mode: 'insensitive' } } : {}),
