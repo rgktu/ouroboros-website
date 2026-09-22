@@ -1,6 +1,34 @@
 import { z } from 'zod';
 
+function supabaseProjectUrl(databaseUrl: string | undefined) {
+  if (!databaseUrl) return undefined;
+  try {
+    const database = new URL(databaseUrl);
+    const directRef = /^db\.([a-z0-9]{20})\.supabase\.co$/.exec(database.hostname)?.[1];
+    const poolerRef = /^[a-z0-9-]+\.pooler\.supabase\.com$/.test(database.hostname)
+      ? /^.+\.([a-z0-9]{20})$/.exec(decodeURIComponent(database.username))?.[1]
+      : undefined;
+    const ref = directRef ?? poolerRef;
+    return ref ? `https://${ref}.supabase.co` : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function parseEnvironment(input: Record<string, string | undefined>) {
+  const values = { ...input };
+  if (!values.CLIENT_URL?.trim() && input.VERCEL === '1') {
+    const host =
+      input.VERCEL_ENV === 'preview'
+        ? input.VERCEL_URL
+        : input.VERCEL_PROJECT_PRODUCTION_URL || input.VERCEL_URL;
+    if (host) values.CLIENT_URL = `https://${host}`;
+  }
+  if (
+    !values.SUPABASE_URL?.trim() &&
+    (input.NODE_ENV === 'production' || input.SUPABASE_SERVICE_ROLE_KEY)
+  )
+    values.SUPABASE_URL = supabaseProjectUrl(input.DATABASE_URL);
   const optionalValue = <T extends z.ZodTypeAny>(schema: T) =>
     z.preprocess((value) => (value === '' ? undefined : value), schema.optional());
   const schema = z
@@ -42,7 +70,7 @@ export function parseEnvironment(input: Record<string, string | undefined>) {
       if (Boolean(env.SUPABASE_URL) !== Boolean(env.SUPABASE_SERVICE_ROLE_KEY))
         issue('SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY', 'Set both storage variables together');
     });
-  const result = schema.safeParse(input);
+  const result = schema.safeParse(values);
   if (!result.success) {
     // Report variable names and validation hints, never supplied secret values.
     throw new Error(

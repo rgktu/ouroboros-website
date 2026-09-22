@@ -42,6 +42,15 @@ Im betreffenden Projekt unter **Settings → Environment Variables** für **Prod
 | `INITIAL_ADMIN_NAME` | Gewünschter IC-Name, nur bei einer Datenbank ohne Accounts nötig |
 | `INITIAL_ADMIN_PASSWORD` | Neues Passwort mit mindestens 12 Zeichen, nur beim ersten Seed nötig |
 
+`CLIENT_URL` kann auf Vercel entfallen: Die Anwendung nutzt dann die von Vercel gesetzte
+Produktionsdomain bzw. bei Preview-Deployments deren Vorschauadresse. Ein expliziter Wert
+hat Vorrang; einen versehentlich eingetragenen `http://localhost:5173`-Wert in Vercel entfernen.
+Siehe [Vercel-Systemvariablen](https://vercel.com/docs/environment-variables/system-environment-variables).
+`SUPABASE_URL` kann bei den Standard-Supabase-Verbindungsstrings ebenfalls entfallen: Sie
+wird aus der Projektkennung in `DATABASE_URL` ermittelt. Der private
+`SUPABASE_SERVICE_ROLE_KEY` muss weiterhin in Vercel eingetragen werden; weder die
+Datenbank-URL noch ein Publishable-Key ersetzen diesen Schlüssel.
+
 Ein zufälliges Session-Geheimnis lokal erzeugen:
 
 ```sh

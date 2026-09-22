@@ -11,6 +11,69 @@ const production = {
 };
 
 describe('Deployment configuration', () => {
+  it('uses the Vercel production domain when CLIENT_URL is not configured', () => {
+    const env = parseEnvironment({
+      ...production,
+      CLIENT_URL: undefined,
+      VERCEL: '1',
+      VERCEL_ENV: 'production',
+      VERCEL_PROJECT_PRODUCTION_URL: 'ouroboros.vercel.app',
+      VERCEL_URL: 'deployment.vercel.app',
+    });
+    expect(env.CLIENT_URL).toBe('https://ouroboros.vercel.app');
+  });
+
+  it('uses the preview domain and preserves explicit custom domains', () => {
+    const vercel = {
+      ...production,
+      VERCEL: '1',
+      VERCEL_ENV: 'preview',
+      VERCEL_PROJECT_PRODUCTION_URL: 'ouroboros.vercel.app',
+      VERCEL_URL: 'preview.vercel.app',
+    };
+    expect(parseEnvironment({ ...vercel, CLIENT_URL: '' }).CLIENT_URL).toBe(
+      'https://preview.vercel.app',
+    );
+    expect(parseEnvironment(vercel).CLIENT_URL).toBe(production.CLIENT_URL);
+    expect(
+      parseEnvironment({
+        ...vercel,
+        VERCEL_PROJECT_PRODUCTION_URL: undefined,
+        CLIENT_URL: undefined,
+      }).CLIENT_URL,
+    ).toBe('https://preview.vercel.app');
+  });
+
+  it('derives the Storage URL from direct and pooled Supabase connections', () => {
+    for (const DATABASE_URL of [
+      'postgresql://postgres:password@db.abcdefghijklmnopqrst.supabase.co:5432/postgres',
+      'postgresql://postgres.abcdefghijklmnopqrst:password@aws-0-eu-central-1.pooler.supabase.com:5432/postgres',
+    ]) {
+      expect(
+        parseEnvironment({ ...production, DATABASE_URL, SUPABASE_URL: undefined }).SUPABASE_URL,
+      ).toBe('https://abcdefghijklmnopqrst.supabase.co');
+    }
+  });
+
+  it('never infers a storage URL from unrelated database hosts or invents a secret key', () => {
+    expect(() =>
+      parseEnvironment({
+        ...production,
+        DATABASE_URL:
+          'postgresql://postgres.abcdefghijklmnopqrst:password@unrelated.example/postgres',
+        SUPABASE_URL: undefined,
+      }),
+    ).toThrow('SUPABASE_URL');
+    expect(() =>
+      parseEnvironment({
+        ...production,
+        DATABASE_URL: 'postgresql://postgres:password@db.abcdefghijklmnopqrst.supabase.co/postgres',
+        SUPABASE_URL: undefined,
+        SUPABASE_SERVICE_ROLE_KEY: undefined,
+      }),
+    ).toThrow('SUPABASE_SERVICE_ROLE_KEY');
+  });
+
   it('reports the missing session secret without disclosing other credentials', () => {
     try {
       parseEnvironment({ ...production, SESSION_SECRET: undefined });
