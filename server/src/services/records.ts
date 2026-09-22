@@ -254,7 +254,7 @@ export function contributionState(
       : 'OFFEN';
 }
 export async function recordSanctionPayment(id: string, input: unknown, actor: SessionUser) {
-  const { amount } = z.object({ amount: amountSchema }).strict().parse(input);
+  const { amount } = z.object({ amount: amountSchema.refine((value) => value > 0, 'Der Zahlungsbetrag muss größer als null sein.') }).strict().parse(input);
   return db.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'sanctions' + id}))`;
     const before = await findRecord(resourceMap.sanctions, id, tx);
@@ -389,6 +389,13 @@ export async function saveRecord(
       if (!delta.isZero())
         await tx.contributionPayment.create({
           data: { contributionId: after.id, amount: delta, recordedBy: actor.id },
+        });
+    }
+    if (resource.key === 'sanctions') {
+      const delta = new Prisma.Decimal(String(after.received)).minus(String(before?.received ?? 0));
+      if (!delta.isZero())
+        await tx.sanctionPayment.create({
+          data: { sanctionId: after.id, amount: delta, recordedBy: actor.id },
         });
     }
     let action = `${eventPrefixes[resource.key] ?? resource.model.toUpperCase()}_${id ? 'UPDATE' : 'CREATE'}`;

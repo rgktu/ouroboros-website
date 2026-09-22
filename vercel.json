@@ -1,7 +1,11 @@
 {
-  "buildCommand": "npm run generate && (npx prisma migrate resolve --schema server/prisma/schema.prisma --rolled-back 202609220006_announcements_and_pins || true) && npm run db:migrate && npm run db:seed && npm run build -w client",
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run build:vercel",
   "outputDirectory": "client/dist",
   "installCommand": "npm install",
+  "rewrites": [
+    { "source": "/((?!api(?:/|$)).*)", "destination": "/index.html" }
+  ],
   "functions": {
     "api/[...path].ts": {
       "includeFiles": "server/prisma/**"

@@ -244,10 +244,6 @@ describe('Connected records, business rules and atomic audit trails', () => {
     'faction-businesses',
     'faction-information',
     'faction-routes',
-    'leadership-tasks',
-    'decisions',
-    'meetings',
-    'notes',
     'sanction-catalog',
   ]) {
     it(`persists and edits ${key} with valid relations and history`, async () => {
@@ -278,6 +274,46 @@ describe('Connected records, business rules and atomic audit trails', () => {
     const members = await warden.agent.get('/api/options/members');
     expect(members.status).toBe(200);
     expect(Object.keys(members.body[0]).sort()).toEqual(['id', 'name', 'rank']);
+  });
+  it('keeps removed leadership modules unavailable', async () => {
+    for (const key of ['leadership-tasks', 'decisions', 'meetings', 'notes']) {
+      expect((await admin.get(`/api/${key}`)).status).toBe(404);
+      expect((await create(key, { name: 'Removed module' })).status).toBe(404);
+    }
+  });
+  it('shares records and audit history between independently authenticated browsers', async () => {
+    const secondBrowser = request.agent(app);
+    const login = await secondBrowser.post('/api/auth/login').set('Origin', origin)
+      .send({ icName: actors[10].name, password });
+    expect(login.status).toBe(200);
+    const route = await secondBrowser.get(`/api/routes/${ids.routes}`);
+    expect(route.status).toBe(200);
+    expect(route.body.location).toBe('Terminal 5');
+    const history = await secondBrowser.get(`/api/routes/${ids.routes}/history`);
+    expect(history.status).toBe(200);
+    expect(history.body.items.some((entry: { action: string }) => entry.action === 'ROUTE_UPDATE')).toBe(true);
+    expect((await secondBrowser.get('/api/auth/me')).body.user.rank).toBe(10);
+  });
+  it('persists partial sanction payments, rejects invalid payments, and settles only the remaining balance', async () => {
+    const created = await create('sanctions', { memberId: ids.members, reason: 'Wochenabgabe nicht bezahlt', amount: 50000 });
+    expect(created.status).toBe(201);
+    expect(created.body.status).toBe('OFFEN');
+    const path = `sanctions/${created.body.id}`;
+    const partial = await create(`${path}/payment`, { amount: 20000 });
+    expect(partial.status).toBe(200);
+    expect((await actors[8].agent.get(`/api/${path}`)).body.outstanding).toBe('30000');
+    expect((await create(`${path}/payment`, { amount: 30001 })).status).toBe(400);
+    expect((await create(`${path}/payment`, { amount: 0 })).status).toBe(400);
+    expect((await actors[1].agent.post(`/api/${path}/payment`).set('Origin', origin)
+      .set('X-CSRF-Token', actors[1].csrf).send({ amount: 1 })).status).toBe(403);
+    const settled = await Promise.all([create(`${path}/receive`, {}), create(`${path}/receive`, {})]);
+    expect(settled.map((response) => response.status)).toEqual([200, 200]);
+    const read = await actors[9].agent.get(`/api/${path}`);
+    expect(read.body).toMatchObject({ outstanding: '0', received: '50000', status: 'BEZAHLT' });
+    expect(read.body.completedAt).toBeTruthy();
+    const payments = await db.sanctionPayment.findMany({ where: { sanctionId: created.body.id }, orderBy: { createdAt: 'asc' } });
+    expect(payments.map((payment) => payment.amount.toString())).toEqual(['20000', '30000']);
+    expect(await db.auditLog.count({ where: { entityId: created.body.id, action: 'SANCTION_PAID' } })).toBe(1);
   });
   it('calculates partial contribution payments and records only the new payment delta', async () => {
     const created = await create('contributions', {
@@ -532,7 +568,7 @@ describe('Protected uploads and account lifecycle', () => {
     expect((await actors[1].agent.get('/api/dashboard')).body.notice).toBe('Test notice');
   });
   it('rejects malformed dates, fractional cents and invalid CSRF without server errors', async () => {
-    expect((await create('meetings', { name: 'Impossible date', date: '2026-02-31' })).status).toBe(
+    expect((await create('sanctions', { memberId: ids.members, reason: 'Impossible date', dueAt: '2026-02-31' })).status).toBe(
       400,
     );
     expect((await update('settings', { weeklyAmount: 0.001, notice: '' })).status).toBe(400);

@@ -12,9 +12,9 @@ const password = 'Focused-Test-Password-2026!';
 const actors: { agent: ReturnType<typeof request.agent>; csrf: string; id: string }[] = [];
 const samples: Record<string, object> = {
   'info-rules': { name: 'Respekt', description: 'Respektvoll miteinander umgehen.' },
-  'info-vehicles': { name: 'Schafter', model: 'V12' },
-  'info-properties': { name: 'Hauptanwesen', location: 'Vinewood' },
-  'info-concept': { name: 'Ouroboros Konzept', url: 'https://example.org/concept' },
+  'info-vehicles': { availableFromRank: 6 },
+  'info-properties': { postalCode: '1234' },
+  'info-concept': { url: 'https://example.org/concept' },
 };
 const ids: Record<string, string> = {};
 function write(rank: number, method: 'post' | 'patch' | 'delete', path: string, data: object = {}) {
@@ -51,7 +51,7 @@ beforeAll(async () => {
     actors[rank] = { agent, csrf: login.body.csrfToken, id: user.id };
   }
   for (const [key, body] of Object.entries(samples)) {
-    const result = await write(8, 'post', key, body);
+    const result = await write(10, 'post', key, body);
     expect(result.status, JSON.stringify(result.body)).toBe(201);
     ids[key] = result.body.id;
   }
@@ -90,12 +90,12 @@ for (let rank = 1; rank <= 12; rank++) {
     for (const [key, body] of Object.entries(samples)) {
       expect((await actors[rank].agent.get(`/api/${key}`)).status).toBe(200);
       const made = await write(rank, 'post', key, body);
-      expect(made.status).toBe(rank >= 8 ? 201 : 403);
-      const id = rank >= 8 ? made.body.id : ids[key];
-      expect((await write(rank, 'patch', `${key}/${id}`, { notes: 'Geändert' })).status).toBe(
-        rank >= 8 ? 200 : 403,
+      expect(made.status).toBe(rank >= 10 ? 201 : 403);
+      const id = rank >= 10 ? made.body.id : ids[key];
+      expect((await write(rank, 'patch', `${key}/${id}`, body)).status).toBe(
+        rank >= 10 ? 200 : 403,
       );
-      expect((await write(rank, 'delete', `${key}/${id}`)).status).toBe(rank >= 8 ? 200 : 403);
+      expect((await write(rank, 'delete', `${key}/${id}`)).status).toBe(rank >= 10 ? 200 : 403);
     }
   });
 }
@@ -124,6 +124,8 @@ it('persists messages without audit noise, paginates ties, validates cursors and
     rank: { name: 'Initiate' },
   });
   expect(sent.body.author.passwordHash).toBeUndefined();
+  const otherBrowser = await actors[2].agent.get('/api/chats/general/messages');
+  expect(otherBrowser.body.items.some((message: { id: string }) => message.id === sent.body.id)).toBe(true);
   expect(await db.auditLog.count()).toBe(auditBefore);
   for (const content of [' ', 'x'.repeat(4001)])
     expect((await write(1, 'post', 'chats/general/messages', { content })).status).toBe(400);
@@ -166,9 +168,9 @@ it('persists messages without audit noise, paginates ties, validates cursors and
     ).status,
   ).toBe(403);
 });
-it('filters draft rules/concepts and exposes only the active shared sanction catalogue', async () => {
-  for (const key of ['info-rules', 'info-concept']) {
-    const draft = await write(8, 'post', key, {
+it('filters draft rules and exposes only the active shared sanction catalogue', async () => {
+  for (const key of ['info-rules']) {
+    const draft = await write(10, 'post', key, {
       ...samples[key],
       name: 'Entwurf Geheim',
       status: 'ENTWURF',
@@ -181,7 +183,8 @@ it('filters draft rules/concepts and exposes only the active shared sanction cat
     ).toBe(true);
     expect((await actors[4].agent.get(`/api/${key}/${draft.body.id}`)).status).toBe(404);
     expect((await actors[4].agent.get(`/api/options/${key}?q=Entwurf`)).body).toEqual([]);
-    expect((await actors[8].agent.get(`/api/${key}/${draft.body.id}`)).status).toBe(200);
+    expect((await actors[8].agent.get(`/api/${key}/${draft.body.id}`)).status).toBe(404);
+    expect((await actors[10].agent.get(`/api/${key}/${draft.body.id}`)).status).toBe(200);
   }
   const publicEntry = await write(9, 'post', 'sanction-catalog', {
     name: 'Abgabe fehlt',
@@ -201,7 +204,7 @@ it('filters draft rules/concepts and exposes only the active shared sanction cat
     'ftp://example.org',
     'https://user:pass@example.org',
   ])
-    expect((await write(8, 'patch', `info-concept/${ids['info-concept']}`, { url })).status).toBe(
+    expect((await write(10, 'patch', `info-concept/${ids['info-concept']}`, { url })).status).toBe(
       400,
     );
 });
@@ -219,11 +222,13 @@ it('reuses protected uploads and the audit trail for vehicles and properties', a
         .set('X-CSRF-Token', actors[rank].csrf)
         .attach('file', image, { filename: 'test.png', contentType: 'image/png' });
     expect((await upload(4)).status).toBe(403);
-    const result = await upload(8);
+    expect((await upload(8)).status).toBe(403);
+    const result = await upload(10);
     expect(result.status).toBe(201);
     expect((await actors[1].agent.get(`/api/attachments/${result.body.id}/file`)).status).toBe(200);
     expect((await write(4, 'delete', `attachments/${result.body.id}`)).status).toBe(403);
-    expect((await write(9, 'delete', `attachments/${result.body.id}`)).status).toBe(200);
+    expect((await write(9, 'delete', `attachments/${result.body.id}`)).status).toBe(403);
+    expect((await write(10, 'delete', `attachments/${result.body.id}`)).status).toBe(200);
     expect(
       await db.auditLog.count({
         where: { entityId: ids[key], action: { in: ['IMAGE_UPLOAD', 'IMAGE_DELETE'] } },
