@@ -11,10 +11,10 @@ import { amountSchema } from '../../../shared/validation.js';
 export const overviewRouter = Router();
 overviewRouter.get('/dashboard', async (req, res) => {
   const user = req.user!;
-  const { area } = z
-    .object({ area: z.literal('warden').optional() })
-    .strict()
-    .parse(req.query);
+  const area =
+  typeof req.query.area === 'string' && req.query.area === 'warden'
+    ? 'warden'
+    : undefined;
   const visible = resources.filter(
     (r) => r.group !== 'info' && (!area || r.group === area) && can(user, `${r.key}.view`),
   );
