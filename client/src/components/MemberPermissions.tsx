@@ -32,6 +32,7 @@ const groups = [
       'info-properties',
       'info-concept',
       'info-routes',
+      'info-my-sanctions',
     ],
   },
   {
@@ -46,6 +47,7 @@ const groups = [
     name: 'Leadership',
     areas: [
       'leadership',
+      'inventory',
       'members',
       'factions',
       'faction-contacts',
@@ -66,6 +68,7 @@ const labels: Record<string, string> = {
   'info-members': 'Mitgliederverzeichnis',
   'info-sanctions': 'Sanktionsliste',
   'info-routes': 'Routen (nur lesen)',
+  'info-my-sanctions': 'Meine Sanktionen',
   warden: 'Übersicht',
   money: 'Übersicht',
   leadership: 'Übersicht',

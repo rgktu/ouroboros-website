@@ -17,6 +17,8 @@ import { MemberInfo } from './pages/MemberInfo';
 import { MemberDirectory } from './pages/MemberDirectory';
 import { MessengerProvider } from './context/Messenger';
 import { WeeklyContributions } from './pages/WeeklyContributions';
+import { PersonalSanctionsProvider } from './context/PersonalSanctions';
+import { InventoryPage } from './pages/Inventory';
 function Application() {
   const { user, loading } = useAuth();
   const location = useLocation();
@@ -31,6 +33,7 @@ function Application() {
   if (user.mustChangePassword) return <Account forced />;
   return (
     <MessengerProvider>
+      <PersonalSanctionsProvider>
       <a className="skip-link" href="#main-content">
         Zum Inhalt springen
       </a>
@@ -43,6 +46,8 @@ function Application() {
           <Route path="warden" element={<Dashboard area="warden" />} />
           <Route path="money" element={<Dashboard area="money" />} />
           <Route path="contributions" element={<WeeklyContributions />} />
+          <Route path="inventory" element={<InventoryPage />} />
+          <Route path="inventory/:id" element={<InventoryPage />} />
           <Route path="leadership" element={<Dashboard area="leadership" />} />
           <Route path="users" element={<UsersPage />} />
           <Route path="users/:id" element={<UsersPage />} />
@@ -55,6 +60,7 @@ function Application() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
+      </PersonalSanctionsProvider>
     </MessengerProvider>
   );
 }

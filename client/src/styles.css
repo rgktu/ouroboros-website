@@ -3267,3 +3267,21 @@ label {
 .payment-summary dd { margin: 0; font-weight: 600; }
 .contribution-fields { border: 0; padding: 0; margin: 20px 0; display: grid; gap: 16px; min-width: 0; }
 @media (max-width: 700px) { .week-navigation { gap: 6px; width: 100%; justify-content: space-between; } .week-navigation strong { min-width: 0; font-size: 13px; } .weekly-filters { overflow-x: auto; } .weekly-totals { padding: 12px; } }
+
+/* Shared notification treatment for personal sanctions and all chat kinds. */
+.unread-badge { background: #bf4148; color: #fff; border-radius: 999px; min-width: 20px; height: 20px; line-height: 1; margin-left: 7px; box-shadow: 0 0 0 1px rgba(239, 107, 115, .14); }
+.subnav a:has(.unread-badge) { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.task-done { display: inline-flex; align-items: center; gap: 6px; color: #85b399; font-size: 12px; }
+.task-completed .todo-content strong { color: #85b399; }
+.todo-content small { display: block; color: var(--muted); margin-top: 8px; font-size: 11px; }
+.task-complete { flex-shrink: 0; }
+.inventory-filters { padding: 0 20px; margin-bottom: 0; }
+.inventory-actions { display: flex; flex-wrap: wrap; gap: 10px; min-width: 235px; max-width: 300px; }
+.inventory-actions .button { padding: 7px 10px; }
+.inventory-actions .text-button { font-size: 11px; }
+.stock-status { display: inline-flex; white-space: nowrap; padding: 5px 8px; border-radius: 5px; font-size: 10px; font-weight: 700; letter-spacing: .6px; }
+.stock-ausreichend { color: #85b399; background: rgba(114, 172, 137, .09); }
+.stock-niedrig { color: var(--gold-bright); background: rgba(190, 158, 82, .12); }
+.stock-leer { color: #f39393; background: rgba(191, 65, 72, .12); }
+.stock-warning { color: var(--gold-bright); }
+@media (max-width: 700px) { .todo-item { flex-wrap: wrap; } .todo-content { min-width: 150px; } }

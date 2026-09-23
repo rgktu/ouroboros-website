@@ -14,6 +14,8 @@ import { useToast } from '../context/Toast';
 import { RecordForm } from '../components/RecordForm';
 import { Attachments } from '../components/Attachments';
 import { ImageViewer } from '../components/ImageViewer';
+import { PersonalSanctions } from './PersonalSanctions';
+import { usePersonalSanctions } from '../context/PersonalSanctions';
 import {
   Badge,
   Confirm,
@@ -28,6 +30,7 @@ import {
 } from '../components/UI';
 
 export const infoSections = [
+  { key: 'my-sanctions', label: 'Meine Sanktionen', description: 'Deine persönlichen Sanktionen.' },
   { key: 'routes', label: 'Routen', description: 'Alle Routen, Standorte und Bilder.' },
   { key: 'members', label: 'Mitglieder', description: 'Unser gemeinsames Mitgliederverzeichnis.' },
   { key: 'rules', label: 'Regelwerk', description: 'Regeln und interne Vorgaben.' },
@@ -39,6 +42,7 @@ export const infoSections = [
 export function MemberInfo() {
   const { section, id } = useParams();
   const { can } = useAuth();
+  const personalSanctions = usePersonalSanctions();
   if (!can(section ? `info-${section}.view` : 'memberInfo.view'))
     return <ErrorState message="Keine Berechtigung für diesen Bereich." />;
   if (!section)
@@ -55,7 +59,7 @@ export function MemberInfo() {
             .map((s, i) => (
               <Link className="workspace-card" key={s.key} to={`/member-info/${s.key}`}>
                 <span className="eyebrow">0{i + 1}</span>
-                <h2>{s.label}</h2>
+              <h2>{s.label}{s.key === 'my-sanctions' && personalSanctions.count > 0 && <span className="unread-badge" aria-label={`${personalSanctions.count} offene persönliche Sanktionen`}>{personalSanctions.count}</span>}</h2>
                 <p>{s.description}</p>
                 <span className="workspace-card-action">
                   Öffnen <ArrowUpRight size={17} />
@@ -66,6 +70,7 @@ export function MemberInfo() {
       </>
     );
   if (section === 'routes') return <MemberRoutes key={id ?? 'routes'} id={id} />;
+  if (section === 'my-sanctions') return <PersonalSanctions key={id ?? 'my-sanctions'} id={id} />;
   if (
     !infoSections.some((s) => s.key === section) ||
     section === 'members' ||

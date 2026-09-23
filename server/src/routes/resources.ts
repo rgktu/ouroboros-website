@@ -95,6 +95,7 @@ resourcesRouter.post(
   },
 );
 for (const resource of resources) {
+  if (resource.key === 'inventory') continue; // Stock mutations only go through the atomic inventory service.
   resourcesRouter.use(`/${resource.key}/:id`, async (req, _res, next) => {
     if (req.method === 'GET' && Object.keys(publishedFilter(resource, req.user!)).length) {
       const record = await findRecord(resource, idSchema.parse(req.params.id));

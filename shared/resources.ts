@@ -78,6 +78,11 @@ const tasks = [
 
 const resourceDefinitions: Resource[] = [
   {
+    key: 'inventory', model: 'InventoryItem', label: 'Lagerbestand', singular: 'Lagerartikel', group: 'leadership',
+    description: 'Aktueller Lagerbestand der Organisation.',
+    fields: [text('name', 'Bezeichnung', true), text('category', 'Kategorie'), text('unit', 'Einheit'), note],
+  },
+  {
     key: 'info-rules',
     model: 'MemberRule',
     label: 'Regelwerk',

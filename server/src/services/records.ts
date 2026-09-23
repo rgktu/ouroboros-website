@@ -311,6 +311,9 @@ async function applyBusinessRules(
   before?: Row,
 ) {
   const merged = { ...before, ...data };
+  if (['warden-tasks', 'money-tasks'].includes(resource.key)) {
+    data.completedAt = merged.status === 'ERLEDIGT' ? (before?.completedAt ?? new Date()) : null;
+  }
   if (
     merged.startsAt &&
     merged.endsAt &&

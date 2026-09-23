@@ -28,6 +28,7 @@ import { RecordForm } from '../components/RecordForm';
 import { fieldValue, RecordList } from '../components/RecordList';
 import { Attachments } from '../components/Attachments';
 import { MemberPermissions } from '../components/MemberPermissions';
+import { CompleteTaskButton } from '../components/CompleteTaskButton';
 
 export function RecordDetail() {
   const { resource: key, id } = useParams();
@@ -100,6 +101,7 @@ export function RecordDetail() {
         }
       />
       <div className="detail-status">
+        {['money-tasks', 'warden-tasks'].includes(key!) && <CompleteTaskButton key={`${data.id}:${data.status}`} resource={key!} task={data} onChanged={reload} />}
         <Badge value={data.status} />
         {data.rank ? <span>Rang {String(data.rank)}</span> : null}
         {data.relationship ? <Badge value={data.relationship} /> : null}

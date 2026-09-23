@@ -16,6 +16,7 @@ import { attachmentsRouter } from './routes/attachments.js';
 import { overviewRouter } from './routes/overview.js';
 import { chatsRouter } from './routes/chats.js';
 import { memberInfoRouter } from './routes/member-info.js';
+import { inventoryRouter } from './routes/inventory.js';
 
 export const app = express();
 app.disable('x-powered-by');
@@ -64,6 +65,7 @@ app.use('/api', requireSession, passwordChanged);
 app.use('/api/users', usersRouter);
 app.use('/api/chats', chatsRouter);
 app.use('/api/member-info', memberInfoRouter);
+app.use('/api/inventory', inventoryRouter);
 app.use('/api/attachments', attachmentsRouter);
 app.use('/api', overviewRouter, resourcesRouter);
 app.use('/api', () => {

@@ -5,6 +5,7 @@ import { ranks } from '../../../shared/permissions';
 import { Badge, dateOnly, money } from './UI';
 import { RouteCards } from './RouteCards';
 import { FactionLogo } from './FactionLogo';
+import { CompleteTaskButton } from './CompleteTaskButton';
 
 export function fieldValue(field: Field, row: RecordData) {
   const value = row[field.key];
@@ -51,14 +52,16 @@ export function RecordList({
     return (
       <div className="todo-list">
         {rows.map((row) => (
-          <Link className="todo-item" key={row.id} to={`/${resource.key}/${row.id}`}>
-            <span className={`todo-check ${row.status === 'ERLEDIGT' ? 'done' : ''}`} />
-            <span className="todo-content">
+          <div className={`todo-item ${row.status === 'ERLEDIGT' ? 'task-completed' : ''}`} key={row.id}>
+            <CompleteTaskButton key={`${row.id}:${row.status}`} resource={resource.key} task={row} onChanged={onChanged} />
+            <Link className="todo-content" to={`/${resource.key}/${row.id}`}>
               <strong>{row.name}</strong>
               {row.description ? <span>{String(row.description)}</span> : null}
-            </span>
-            <ArrowUpRight size={17} />
-          </Link>
+              <small>Fällig am: {dateOnly(row.dueAt)} · {String(row.priority)} · Aktualisiert: {dateOnly(row.updatedAt)}</small>
+            </Link>
+            <Badge value={row.status} />
+            <Link to={`/${resource.key}/${row.id}`} aria-label={`${row.name} öffnen`}><ArrowUpRight size={17} /></Link>
+          </div>
         ))}
       </div>
     );

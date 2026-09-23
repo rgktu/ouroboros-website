@@ -5,8 +5,32 @@ import { idSchema, listQuerySchema } from '../../../shared/validation.js';
 import { ranks } from '../../../shared/permissions.js';
 import { AppError } from '../utils/errors.js';
 import { storage } from '../services/storage.js';
+import { z } from 'zod';
 
 export const memberInfoRouter = Router();
+const personalSanctionSelect = {
+  id: true, name: true, reason: true, description: true, amount: true, received: true,
+  createdAt: true, dueAt: true, status: true, notes: true,
+  catalog: { select: { name: true, measure: true } },
+} as const;
+const personalSanctionWhere = (userId: string) => ({ deletedAt: null, member: { userId, deletedAt: null } });
+memberInfoRouter.get('/my-sanctions/count', requirePermission('info-my-sanctions.view'), async (req, res) => {
+  res.json({ count: await db.sanction.count({ where: { ...personalSanctionWhere(req.user!.id), status: 'OFFEN' } }) });
+});
+memberInfoRouter.get('/my-sanctions', requirePermission('info-my-sanctions.view'), async (req, res) => {
+  const { page } = z.object({ page: z.coerce.number().int().min(1).default(1), path: z.literal('member-info/my-sanctions').optional() }).strict().parse(req.query);
+  const where = personalSanctionWhere(req.user!.id);
+  const [items, total] = await db.$transaction([
+    db.sanction.findMany({ where, select: personalSanctionSelect, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (page - 1) * 20, take: 20 }),
+    db.sanction.count({ where }),
+  ]);
+  res.json({ items, total, page, pageSize: 20 });
+});
+memberInfoRouter.get('/my-sanctions/:id', requirePermission('info-my-sanctions.view'), async (req, res) => {
+  const item = await db.sanction.findFirst({ where: { ...personalSanctionWhere(req.user!.id), id: idSchema.parse(req.params.id) }, select: personalSanctionSelect });
+  if (!item) throw new AppError(404, 'NOT_FOUND', 'Sanktion nicht gefunden.');
+  res.json(item);
+});
 memberInfoRouter.get('/members', requirePermission('info-members.view'), async (req, res) => {
   const { page, pageSize, q } = listQuerySchema.parse(req.query);
   const where = {

@@ -24,9 +24,11 @@ import logo from '../assets/logo.png';
 import { chatChannels, canChat } from '../../../shared/chats';
 import { infoSections } from '../pages/MemberInfo';
 import { useMessenger } from '../context/Messenger';
+import { usePersonalSanctions } from '../context/PersonalSanctions';
 
 export function Layout() {
   const messenger = useMessenger();
+  const personalSanctions = usePersonalSanctions();
   const { user, can, logout } = useAuth();
   const notify = useToast();
   const navigate = useNavigate();
@@ -112,6 +114,7 @@ export function Layout() {
                 <group.icon size={19} />
                 <span>{group.title}</span>
                 {group.key === 'messages' && Boolean(messenger.inbox?.unread) && <span className="unread-badge" aria-label={`${messenger.inbox!.unread} ungelesene Nachrichten`}>{messenger.inbox!.unread}</span>}
+                {group.key === 'info' && personalSanctions.count > 0 && <span className="unread-badge" aria-label={`${personalSanctions.count} offene persönliche Sanktionen`}>{personalSanctions.count}</span>}
                 <ChevronDown size={14} className={expanded === group.key ? 'rotated' : ''} />
               </button>
               {expanded === group.key && (
@@ -119,6 +122,7 @@ export function Layout() {
                   {group.links.map((link) => (
                     <NavLink key={link.to} to={link.to} end onClick={() => setMobile(false)}>
                       {link.label}
+                      {link.to === '/member-info/my-sanctions' && personalSanctions.count > 0 && <span className="unread-badge" aria-label={`${personalSanctions.count} offene persönliche Sanktionen`}>{personalSanctions.count}</span>}
                     </NavLink>
                   ))}
                 </div>

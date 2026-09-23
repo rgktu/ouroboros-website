@@ -12,6 +12,16 @@ const contact = {
   placeholder: 'z. B. Telefonnummer / Funkkennung',
 };
 const notes = { label: 'Notiz', placeholder: 'Optional …' };
+const taskLayout: Layout = {
+  title: 'Neue Aufgabe',
+  fields: ['name', 'description', 'notes', 'dueAt', 'priority', 'status'],
+  showExtra: false,
+  overrides: {
+    name: { label: 'Aufgabe', placeholder: 'Was ist zu erledigen?' },
+    description: { label: 'Beschreibung', placeholder: 'Freie Beschreibung …' },
+    notes,
+  },
+};
 export const wardenFormLayouts: Record<string, Layout> = {
   'info-vehicles': {
     title: 'Fahrzeug hinzufügen',
@@ -39,24 +49,8 @@ export const wardenFormLayouts: Record<string, Layout> = {
       url: { label: 'Link zum Konzept', placeholder: 'https://...' },
     },
   },
-  'warden-tasks': {
-    title: 'Neue Aufgabe',
-    fields: ['name', 'description'],
-    showExtra: false,
-    overrides: {
-      name: { label: 'Aufgabe', placeholder: 'Was ist zu erledigen?' },
-      description: { label: 'Notiz', placeholder: 'Freie Beschreibung …' },
-    },
-  },
-  'money-tasks': {
-    title: 'Neue Aufgabe',
-    fields: ['name', 'description'],
-    showExtra: false,
-    overrides: {
-      name: { label: 'Aufgabe', placeholder: 'Was ist zu erledigen?' },
-      description: { label: 'Notiz', placeholder: 'Freie Beschreibung …' },
-    },
-  },
+  'warden-tasks': taskLayout,
+  'money-tasks': taskLayout,
   sanctions: {
     title: 'Neue Sanktion',
     fields: ['memberId', 'reason', 'amount'],

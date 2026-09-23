@@ -26,6 +26,7 @@ export const operationalAreas = [
   'money-tasks',
 ] as const;
 export const leadershipAreas = [
+  'inventory',
   'members',
   'factions',
   'faction-contacts',
@@ -59,6 +60,7 @@ export const permissionNames = [
     'info-properties',
     'info-concept',
     'info-routes',
+    'info-my-sanctions',
     'warden',
     'money',
     'home',
@@ -96,7 +98,7 @@ export function rankPermissions(rank: number): string[] {
     'memberInfo.view',
     'home.view',
     'search.view',
-    ...['members', 'rules', 'sanctions', 'vehicles', 'properties', 'concept', 'routes'].map(
+    ...['members', 'rules', 'sanctions', 'my-sanctions', 'vehicles', 'properties', 'concept', 'routes'].map(
       (s) => `info-${s}.view`,
     ),
   ];
