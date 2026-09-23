@@ -1,0 +1,13 @@
+﻿C:\Users\goekt\Desktop\ouroboros-website\client\src\pages\Account.tsx
+C:\Users\goekt\Desktop\ouroboros-website\client\src\pages\Audit.tsx
+C:\Users\goekt\Desktop\ouroboros-website\client\src\pages\Chat.tsx
+C:\Users\goekt\Desktop\ouroboros-website\client\src\pages\Dashboard.tsx
+C:\Users\goekt\Desktop\ouroboros-website\client\src\pages\Login.tsx
+C:\Users\goekt\Desktop\ouroboros-website\client\src\pages\MemberDirectory.tsx
+C:\Users\goekt\Desktop\ouroboros-website\client\src\pages\MemberInfo.tsx
+C:\Users\goekt\Desktop\ouroboros-website\client\src\pages\RecordDetail.tsx
+C:\Users\goekt\Desktop\ouroboros-website\client\src\pages\ResourcePage.tsx
+C:\Users\goekt\Desktop\ouroboros-website\client\src\pages\Search.tsx
+C:\Users\goekt\Desktop\ouroboros-website\client\src\pages\Settings.tsx
+C:\Users\goekt\Desktop\ouroboros-website\client\src\pages\Users.tsx
+C:\Users\goekt\Desktop\ouroboros-website\client\src\pages\WeeklyContributions.tsx
