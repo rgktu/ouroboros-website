@@ -34,16 +34,14 @@ test('simple weekly list, payments, defaults, exemptions and read-only member ro
   });
   const route = await db.route.create({
     data: {
-      name: 'Internal Browser Route',
+      name: 'Mitgliederroute',
       location: 'Internal location',
       notes: 'Secret notes',
-      memberPublication: 'FREIGEGEBEN',
-      memberTitle: 'Mitgliederroute',
-      memberDescription: 'Freigegebener Treffpunkt',
+      description: 'Treffpunkt der Route',
     },
   });
   await db.route.create({
-    data: { name: 'Never publish automatically', description: 'Internal only' },
+    data: { name: 'Weitere Route', description: 'Weitere Informationen' },
   });
   await db.$disconnect();
   const errors: string[] = [];
@@ -121,8 +119,8 @@ test('simple weekly list, payments, defaults, exemptions and read-only member ro
   await login('Weekly Reader');
   await page.goto('/member-info/routes');
   await expect(page.getByRole('heading', { name: 'Mitgliederroute', exact: true })).toBeVisible();
-  await expect(page.getByText('Freigegebener Treffpunkt', { exact: true })).toBeVisible();
-  await expect(page.getByText('Internal Browser Route', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Treffpunkt der Route', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Weitere Route', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /Hinzufügen|Bearbeiten|Löschen/ })).toHaveCount(0);
   expect((await page.request.get(`/api/routes/${route.id}`)).status()).toBe(403);
   expect(

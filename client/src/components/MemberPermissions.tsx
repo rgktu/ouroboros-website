@@ -65,7 +65,7 @@ const labels: Record<string, string> = {
   memberInfo: 'Übersicht / bisherige Sammelfreigabe',
   'info-members': 'Mitgliederverzeichnis',
   'info-sanctions': 'Sanktionsliste',
-  'info-routes': 'Routenverwaltung (nur lesen)',
+  'info-routes': 'Routen (nur lesen)',
   warden: 'Übersicht',
   money: 'Übersicht',
   leadership: 'Übersicht',

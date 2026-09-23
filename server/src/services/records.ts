@@ -311,8 +311,6 @@ async function applyBusinessRules(
   before?: Row,
 ) {
   const merged = { ...before, ...data };
-  if (resource.key === 'routes' && merged.memberPublication === 'FREIGEGEBEN' && !String(merged.memberTitle ?? '').trim())
-    throw new AppError(400, 'PUBLICATION', 'Bitte einen Titel für die Mitgliederansicht eintragen.');
   if (
     merged.startsAt &&
     merged.endsAt &&

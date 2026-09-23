@@ -1,13 +1,19 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowUpRight, Plus, Pencil, Archive } from 'lucide-react';
-import { resourceMap, type PageData, type RecordData } from '../../../shared/resources';
+import {
+  resourceMap,
+  type Attachment,
+  type PageData,
+  type RecordData,
+} from '../../../shared/resources';
 import { useAuth } from '../context/Auth';
 import { useQuery } from '../hooks/useQuery';
 import { api } from '../services/api';
 import { useToast } from '../context/Toast';
 import { RecordForm } from '../components/RecordForm';
 import { Attachments } from '../components/Attachments';
+import { ImageViewer } from '../components/ImageViewer';
 import {
   Badge,
   Confirm,
@@ -22,7 +28,7 @@ import {
 } from '../components/UI';
 
 export const infoSections = [
-  { key: 'routes', label: 'Routenverwaltung', description: 'Freigegebene Routeninformationen für Mitglieder.' },
+  { key: 'routes', label: 'Routen', description: 'Alle Routen, Standorte und Bilder.' },
   { key: 'members', label: 'Mitglieder', description: 'Unser gemeinsames Mitgliederverzeichnis.' },
   { key: 'rules', label: 'Regelwerk', description: 'Regeln und interne Vorgaben.' },
   { key: 'sanctions', label: 'Sanktionsliste', description: 'Übersicht über mögliche Sanktionen.' },
@@ -44,21 +50,27 @@ export function MemberInfo() {
           description="Interne Informationen"
         />
         <div className="workspace-cards info-cards">
-          {infoSections.filter((s) => can(`info-${s.key}.view`)).map((s, i) => (
-            <Link className="workspace-card" key={s.key} to={`/member-info/${s.key}`}>
-              <span className="eyebrow">0{i + 1}</span>
-              <h2>{s.label}</h2>
-              <p>{s.description}</p>
-              <span className="workspace-card-action">
-                Öffnen <ArrowUpRight size={17} />
-              </span>
-            </Link>
-          ))}
+          {infoSections
+            .filter((s) => can(`info-${s.key}.view`))
+            .map((s, i) => (
+              <Link className="workspace-card" key={s.key} to={`/member-info/${s.key}`}>
+                <span className="eyebrow">0{i + 1}</span>
+                <h2>{s.label}</h2>
+                <p>{s.description}</p>
+                <span className="workspace-card-action">
+                  Öffnen <ArrowUpRight size={17} />
+                </span>
+              </Link>
+            ))}
         </div>
       </>
     );
-  if (section === 'routes' && !id) return <MemberRoutes />;
-  if (!infoSections.some((s) => s.key === section) || section === 'members' || section === 'routes' || (section === 'sanctions' && id))
+  if (section === 'routes') return <MemberRoutes key={id ?? 'routes'} id={id} />;
+  if (
+    !infoSections.some((s) => s.key === section) ||
+    section === 'members' ||
+    (section === 'sanctions' && id)
+  )
     return <ErrorState message="Seite nicht gefunden." />;
   return <InfoContent key={`${section}/${id ?? ''}`} section={section} id={id} />;
 }
@@ -294,12 +306,111 @@ function InfoContent({ section, id }: { section: string; id?: string }) {
   );
 }
 
-function MemberRoutes() {
+interface MemberRoute {
+  id: string;
+  name: string;
+  location: string | null;
+  status: string;
+  description: string | null;
+  notes: string | null;
+  updatedAt: string;
+  images: Attachment[];
+}
+function MemberRoutes({ id }: { id?: string }) {
   const [page, setPage] = useState(1);
-  const { data, loading, error, reload } = useQuery<{ items: { id: string; memberTitle: string; memberDescription: string | null }[]; total: number; pageSize: number }>(`/member-info/routes?page=${page}`);
-  return <>
-    <PageHeading title="Routenverwaltung" eyebrow="MITGLIEDERBEREICH" description="Freigegebene Informationen für Mitglieder · Nur lesen" />
-    {error ? <ErrorState message={error} retry={reload} /> : loading ? <Skeleton /> : !data?.items.length ? <Empty title="Noch keine Routeninformationen freigegeben" text="Hier erscheinen die ausdrücklich für Mitglieder freigegebenen Informationen." /> : <div className="workspace-cards info-cards">{data.items.map((route) => <article className="panel info-article" key={route.id}><h2>{route.memberTitle}</h2><p className="info-text">{route.memberDescription}</p></article>)}</div>}
-    {data && <Pagination page={page} pageSize={data.pageSize} total={data.total} onChange={setPage} />}
-  </>;
+  const { data, loading, error, reload } = useQuery<
+    MemberRoute | { items: MemberRoute[]; total: number; pageSize: number }
+  >(`/member-info/routes${id ? `/${id}` : `?page=${page}`}`);
+  const list = data && 'items' in data ? data : undefined;
+  const rows = list?.items ?? (data && 'id' in data ? [data] : []);
+  return (
+    <>
+      <Link className="text-link" to={id ? '/member-info/routes' : '/member-info'}>
+        ← {id ? 'Routen' : 'Mitgliederbereich'}
+      </Link>
+      <PageHeading
+        title="Routen"
+        eyebrow="MITGLIEDERBEREICH"
+        description="Alle Routen, Standorte und Bilder · Nur lesen"
+      />
+      {error ? (
+        <ErrorState message={error} retry={reload} />
+      ) : loading ? (
+        <Skeleton />
+      ) : !rows.length ? (
+        <Empty
+          title="Noch keine Routen vorhanden"
+          text="Neu angelegte Routen erscheinen automatisch hier."
+        />
+      ) : (
+        <div className={id ? 'info-articles' : 'workspace-cards info-cards'}>
+          {rows.map((route) => (
+            <MemberRouteArticle key={route.id} route={route} detail={Boolean(id)} />
+          ))}
+        </div>
+      )}
+      {list && (
+        <Pagination page={page} pageSize={list.pageSize} total={list.total} onChange={setPage} />
+      )}
+    </>
+  );
+}
+function MemberRouteArticle({ route, detail }: { route: MemberRoute; detail: boolean }) {
+  const [view, setView] = useState<number | null>(null);
+  const imageUrl = (image: Attachment) =>
+    `/api/member-info/routes/${route.id}/images/${image.id}/file`;
+  const images = detail ? route.images : route.images.slice(0, 1);
+  return (
+    <article className="panel info-article">
+      <Badge value={route.status} />
+      <h2>
+        {detail ? route.name : <Link to={`/member-info/routes/${route.id}`}>{route.name}</Link>}
+      </h2>
+      <dl className="info-facts">
+        <div>
+          <dt>Standort</dt>
+          <dd>{route.location || 'Nicht angegeben'}</dd>
+        </div>
+      </dl>
+      {route.description && <p className="info-text">{route.description}</p>}
+      {detail && route.notes && (
+        <>
+          <h3>Notizen</h3>
+          <p className="info-text">{route.notes}</p>
+        </>
+      )}
+      <div className={detail ? 'attachment-grid' : ''}>
+        {images.map((image, index) => (
+          <button
+            key={image.id}
+            className="attachment-image"
+            aria-label={`${image.originalName} vergrößern`}
+            onClick={() => setView(index)}
+          >
+            <img
+              className="info-cover"
+              src={imageUrl(image)}
+              alt={image.originalName}
+              loading="lazy"
+            />
+          </button>
+        ))}
+      </div>
+      {detail ? (
+        <p className="info-meta">Zuletzt bearbeitet: {dateTime(route.updatedAt)}</p>
+      ) : (
+        <Link className="text-link" to={`/member-info/routes/${route.id}`}>
+          Informationen & Bilder <ArrowUpRight size={17} />
+        </Link>
+      )}
+      {view !== null && (
+        <ImageViewer
+          images={route.images}
+          initial={view}
+          imageUrl={imageUrl}
+          onClose={() => setView(null)}
+        />
+      )}
+    </article>
+  );
 }

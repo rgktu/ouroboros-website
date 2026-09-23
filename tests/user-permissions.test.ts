@@ -7,6 +7,7 @@ import { db } from '../server/src/database/client.js';
 import { seed } from '../server/prisma/seed.js';
 import { hashPassword } from '../server/src/auth/password.js';
 import { rankPermissions } from '../shared/permissions.js';
+import sharp from 'sharp';
 
 const origin = 'http://localhost:5173';
 const password = 'Individual-Permissions-Test!';
@@ -38,7 +39,7 @@ beforeAll(async () => {
   );
   await seed();
   const passwordHash = await hashPassword(password);
-  for (const rank of [4, 8, 10, 12]) {
+  for (const rank of [1, 4, 8, 10, 12]) {
     const user = await db.user.create({
       data: {
         icName: `Individual ${rank}`,
@@ -253,9 +254,10 @@ it('does not let a restricted leader restore denied rights they do not possess',
   ).toBe(403);
 });
 
-it('exposes only explicitly published member route fields and keeps administrative routes private', async () => {
+it('reads the original routes and pictures without granting administrative access', async () => {
   await permissions(4, []);
   await login(4);
+  await login(8);
   await db.route.create({
     data: { name: 'Secret internal route', description: 'Sensitive internal information' },
   });
@@ -265,28 +267,125 @@ it('exposes only explicitly published member route fields and keeps administrati
       location: 'Internal location',
       notes: 'Secret agreement',
       description: 'Secret description',
-      memberPublication: 'FREIGEGEBEN',
-      memberTitle: 'Freigegebene Route',
-      memberDescription: 'Treffpunkt für Mitglieder',
     },
   });
   await db.route.create({
     data: {
       name: 'Inactive route',
       status: 'INAKTIV',
-      memberPublication: 'FREIGEGEBEN',
-      memberTitle: 'Inactive',
     },
   });
   const result = await people[4].agent.get('/api/member-info/routes');
   expect(result.status).toBe(200);
-  expect(result.body.items).toEqual([
-    {
-      id: published.id,
-      memberTitle: 'Freigegebene Route',
-      memberDescription: 'Treffpunkt für Mitglieder',
+  expect(result.body.total).toBe(await db.route.count({ where: { deletedAt: null } }));
+  expect(result.body.items).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        id: published.id,
+        name: 'Internal name',
+        location: 'Internal location',
+        description: 'Secret description',
+        status: 'AKTIV',
+      }),
+      expect.objectContaining({ name: 'Inactive route', status: 'INAKTIV' }),
+    ]),
+  );
+  for (const rank of [1, 4, 8, 10, 12])
+    expect((await people[rank].agent.get('/api/member-info/routes')).status).toBe(200);
+  const detailPath = `/api/member-info/routes/${published.id}`;
+  const detail = await people[4].agent.get(detailPath);
+  expect(detail.body).toMatchObject({ id: published.id, notes: 'Secret agreement', images: [] });
+  expect(detail.body).not.toHaveProperty('createdBy');
+  const picture = await sharp({
+    create: { width: 16, height: 16, channels: 3, background: '#bd9d59' },
+  })
+    .png()
+    .toBuffer();
+  const upload = await people[12].agent
+    .post(`/api/attachments/routes/${published.id}`)
+    .set('Origin', origin)
+    .set('X-CSRF-Token', people[12].csrf)
+    .attach('file', picture, 'route.png');
+  expect(upload.status).toBe(201);
+  const imagePath = `${detailPath}/images/${upload.body.id}/file`;
+  expect((await people[4].agent.get(detailPath)).body.images[0].id).toBe(upload.body.id);
+  expect((await people[4].agent.get(imagePath)).status).toBe(200);
+  expect((await people[4].agent.get(imagePath)).headers['content-type']).toMatch(/^image\//);
+  expect((await request(app).get(imagePath)).status).toBe(401);
+  expect((await people[4].agent.get(`/api/attachments/${upload.body.id}/file`)).status).toBe(403);
+  expect(
+    (
+      await people[4].agent.get(
+        `/api/member-info/routes/${randomUUID()}/images/${upload.body.id}/file`,
+      )
+    ).status,
+  ).toBe(404);
+  const foreign = await db.attachment.create({
+    data: {
+      entityType: 'families',
+      entityId: published.id,
+      filename: `${randomUUID()}.png`,
+      originalName: 'Private.png',
+      mimeType: 'image/png',
+      size: 1,
+      uploadedBy: people[12].id,
     },
-  ]);
+  });
+  expect((await people[4].agent.get(`${detailPath}/images/${foreign.id}/file`)).status).toBe(404);
+  const document = await db.attachment.create({
+    data: {
+      entityType: 'routes',
+      entityId: published.id,
+      filename: `${randomUUID()}.pdf`,
+      originalName: 'Document.pdf',
+      mimeType: 'application/pdf',
+      size: 1,
+      uploadedBy: people[12].id,
+    },
+  });
+  expect((await people[4].agent.get(`${detailPath}/images/${document.id}/file`)).status).toBe(404);
+  expect(
+    (
+      await patch(12, `routes/${published.id}`, {
+        name: 'Updated route',
+        description: 'Updated description',
+      })
+    ).status,
+  ).toBe(200);
+  expect((await people[4].agent.get(detailPath)).body).toMatchObject({
+    name: 'Updated route',
+    description: 'Updated description',
+  });
+  expect((await people[4].agent.get('/api/member-info/routes?q=Updated')).body.items[0].id).toBe(
+    published.id,
+  );
+  for (const method of ['patch', 'delete'] as const) {
+    expect(
+      (
+        await people[4].agent[method](detailPath)
+          .set('Origin', origin)
+          .set('X-CSRF-Token', people[4].csrf)
+          .send({ name: 'Forbidden' })
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await people[4].agent[method](`/api/routes/${published.id}`)
+          .set('Origin', origin)
+          .set('X-CSRF-Token', people[4].csrf)
+          .send({ name: 'Forbidden' })
+      ).status,
+    ).toBe(403);
+  }
+  expect(
+    (
+      await people[4].agent
+        .post(`/api/attachments/routes/${published.id}`)
+        .set('Origin', origin)
+        .set('X-CSRF-Token', people[4].csrf)
+        .attach('file', picture, 'forbidden.png')
+    ).status,
+  ).toBe(403);
   expect((await people[4].agent.get(`/api/routes/${published.id}`)).status).toBe(403);
   expect(
     (
@@ -297,6 +396,13 @@ it('exposes only explicitly published member route fields and keeps administrati
         .send({ name: 'No' })
     ).status,
   ).toBe(404);
+  await people[12].agent
+    .delete(`/api/routes/${published.id}`)
+    .set('Origin', origin)
+    .set('X-CSRF-Token', people[12].csrf);
+  expect((await people[4].agent.get(detailPath)).status).toBe(404);
+  expect((await people[4].agent.get(imagePath)).status).toBe(404);
+  expect((await people[4].agent.get('/api/member-info/routes?q=Updated')).body.total).toBe(0);
   await patch(12, `users/${people[4].id}/permissions`, {
     permissions: [],
     deniedPermissions: ['info-routes.view', 'info-members.view', 'info-sanctions.view'],

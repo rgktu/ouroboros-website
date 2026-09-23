@@ -260,9 +260,6 @@ model Route {
   location                String?
   status                  String            @default("AKTIV")
   description             String?
-  memberPublication       String            @default("INTERN")
-  memberTitle             String?
-  memberDescription       String?
   notes                   String?
   createdAt               DateTime          @default(now())
   updatedAt               DateTime          @updatedAt

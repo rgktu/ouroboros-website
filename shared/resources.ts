@@ -151,9 +151,6 @@ const resourceDefinitions: Resource[] = [
     images: true,
     fields: [
       text('name', 'Routenname', true),
-      select('memberPublication', 'Mitgliederansicht', ['INTERN', 'FREIGEGEBEN']),
-      text('memberTitle', 'Titel für Mitglieder'),
-      long('memberDescription', 'Informationen für Mitglieder'),
       text('location', 'Standort'),
       state(),
       description,

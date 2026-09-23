@@ -1,8 +1,10 @@
 import { Router } from 'express';
 import { db } from '../database/client.js';
 import { requirePermission } from '../permissions/access.js';
-import { listQuerySchema } from '../../../shared/validation.js';
+import { idSchema, listQuerySchema } from '../../../shared/validation.js';
 import { ranks } from '../../../shared/permissions.js';
+import { AppError } from '../utils/errors.js';
+import { storage } from '../services/storage.js';
 
 export const memberInfoRouter = Router();
 memberInfoRouter.get('/members', requirePermission('info-members.view'), async (req, res) => {
@@ -73,13 +75,80 @@ memberInfoRouter.get('/sanctions', requirePermission('info-sanctions.view'), asy
   ]);
   res.json({ items, total, page, pageSize });
 });
-// Explicit publication fields only: no internal notes, locations, relationships or attachments.
+// Same Route records, independent read permission. No administration or audit data.
+const routeSelect = {
+  id: true,
+  name: true,
+  location: true,
+  status: true,
+  description: true,
+  notes: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
+const routeImageFilter = {
+  entityType: 'routes',
+  deletedAt: null,
+  mimeType: { startsWith: 'image/' },
+};
+async function routeImages(ids: string[]) {
+  return db.attachment.findMany({
+    where: { ...routeImageFilter, entityId: { in: ids } },
+    select: { id: true, entityId: true, originalName: true, mimeType: true, size: true },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  });
+}
 memberInfoRouter.get('/routes', requirePermission('info-routes.view'), async (req, res) => {
   const { page, pageSize, q } = listQuerySchema.parse(req.query);
-  const where = { deletedAt: null, status: 'AKTIV', memberPublication: 'FREIGEGEBEN', ...(q ? { memberTitle: { contains: q, mode: 'insensitive' as const } } : {}) };
+  const where = {
+    deletedAt: null,
+    ...(q ? { name: { contains: q, mode: 'insensitive' as const } } : {}),
+  };
   const [items, total] = await db.$transaction([
-    db.route.findMany({ where, select: { id: true, memberTitle: true, memberDescription: true }, orderBy: [{ memberTitle: 'asc' }, { id: 'asc' }], skip: (page - 1) * pageSize, take: pageSize }),
+    db.route.findMany({
+      where,
+      select: routeSelect,
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      skip: (page - 1) * pageSize,
+      take: pageSize,
+    }),
     db.route.count({ where }),
   ]);
-  res.json({ items, total, page, pageSize });
+  const images = await routeImages(items.map((route) => route.id));
+  res.json({
+    items: items.map((route) => ({
+      ...route,
+      images: images.filter((image) => image.entityId === route.id),
+    })),
+    total,
+    page,
+    pageSize,
+  });
 });
+memberInfoRouter.get('/routes/:id', requirePermission('info-routes.view'), async (req, res) => {
+  const id = idSchema.parse(req.params.id);
+  const route = await db.route.findFirst({ where: { id, deletedAt: null }, select: routeSelect });
+  if (!route) throw new AppError(404, 'NOT_FOUND', 'Route nicht gefunden.');
+  res.json({ ...route, images: await routeImages([id]) });
+});
+memberInfoRouter.get(
+  '/routes/:id/images/:imageId/file',
+  requirePermission('info-routes.view'),
+  async (req, res) => {
+    const id = idSchema.parse(req.params.id);
+    const imageId = idSchema.parse(req.params.imageId);
+    if (!(await db.route.findFirst({ where: { id, deletedAt: null }, select: { id: true } })))
+      throw new AppError(404, 'NOT_FOUND', 'Route nicht gefunden.');
+    const image = await db.attachment.findFirst({
+      where: { ...routeImageFilter, id: imageId, entityId: id },
+    });
+    if (!image) throw new AppError(404, 'NOT_FOUND', 'Routenbild nicht gefunden.');
+    res.setHeader('Content-Type', image.mimeType);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename*=UTF-8''${encodeURIComponent(image.originalName)}`,
+    );
+    res.send(await storage.get(image.filename));
+  },
+);
