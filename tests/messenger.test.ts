@@ -47,7 +47,7 @@ beforeAll(async () => {
   await seed();
   const password = 'Messenger-Test-Password!';
   const passwordHash = await hashPassword(password);
-  for (const rank of [1, 8, 10, 12]) {
+  for (const rank of [1, 3, 7, 8, 10, 12]) {
     const user = await db.user.create({
       data: {
         icName: `Messenger ${rank}`,
@@ -107,7 +107,7 @@ for (const rank of [1, 8, 10, 12])
       expect(peer[key]).toBeUndefined();
     expect(directory.body.items.find((m: { id: string }) => m.id === noAccount)).toMatchObject({
       canMessage: false,
-      accessLabel: 'Kein Zugang',
+      accessLabel: 'Kein Konto verknüpft',
     });
     expect((await write(rank, 'members', { name: `New member ${rank}` })).status).toBe(
       rank >= 10 ? 201 : 403,
@@ -261,7 +261,8 @@ it('rejects forged media, disallowed types, excess size, CSRF and missing permis
   for (const [bytes, filename, mime] of [
     [[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 'truncated.png', 'image/png'],
     [[0x1a, 0x45, 0xdf, 0xa3], 'truncated.webm', 'audio/webm'],
-  ] as const) expect((await upload(1, 'general', Buffer.from(bytes), filename, mime)).status).toBe(400);
+  ] as const)
+    expect((await upload(1, 'general', Buffer.from(bytes), filename, mime)).status).toBe(400);
   for (const [filename, mime] of [
     ['fake.png', 'image/png'],
     ['fake.webm', 'audio/webm'],
@@ -341,6 +342,124 @@ it('retired resources keep stored data but are unavailable as normal endpoints',
   for (const key of ['route-rules', 'clothing'])
     expect((await actors[12].agent.get(`/api/${key}`)).status).toBe(404);
   expect(await db.routeRule.findUnique({ where: { id: legacy.id } })).not.toBeNull();
+});
+
+for (const [sender, recipient] of [
+  [1, 12],
+  [7, 3],
+])
+  it(`DM ${sender} ↔ ${recipient}: no management permission needed, shared inbox, media and unread`, async () => {
+    for (const [viewer, peer] of [
+      [sender, recipient],
+      [recipient, sender],
+    ]) {
+      const directory = await actors[viewer].agent.get('/api/member-info/members?q=Member');
+      expect(directory.status).toBe(200);
+      expect(
+        directory.body.items.find((m: { id: string }) => m.id === actors[peer].memberId),
+      ).toMatchObject({ canMessage: true, accessLabel: 'Verfügbar' });
+    }
+    const created = await write(sender, 'chats/direct', { memberId: actors[recipient].memberId });
+    expect(created.status).toBe(200);
+    const channel = created.body.id;
+    expect(
+      (await write(recipient, 'chats/direct', { memberId: actors[sender].memberId })).body.id,
+    ).toBe(channel);
+    const baseline = await actors[recipient].agent.get('/api/chats/events');
+    const text = await write(sender, `chats/${channel}/messages`, { content: 'Rangunabhängig' });
+    expect(text.status).toBe(201);
+    let lastId = text.body.id;
+    for (const [buffer, filename, mime] of [
+      [image, 'picture.png', 'image/png'],
+      [audio, 'voice.wav', 'audio/wav'],
+    ] as const) {
+      const media = await upload(sender, channel, buffer, filename, mime);
+      expect(media.status).toBe(201);
+      lastId = media.body.id;
+      const path = `/api/chats/attachments/${media.body.attachment.id}/file`;
+      expect((await actors[recipient].agent.get(path)).status).toBe(200);
+      expect((await actors[10].agent.get(path)).status).toBe(403);
+    }
+    for (const [viewer, unread] of [
+      [sender, 0],
+      [recipient, 3],
+    ]) {
+      const inbox = await actors[viewer].agent.get('/api/chats/inbox');
+      expect(inbox.body.items.find((c: { id: string }) => c.id === channel)).toMatchObject({
+        kind: 'DIRECT',
+        available: true,
+        unread,
+      });
+    }
+    const events = `/api/chats/events?after=${baseline.body.cursor}`;
+    expect((await actors[recipient].agent.get(events)).body.items).toHaveLength(3);
+    expect((await actors[sender].agent.get(events)).body.items).toEqual([]);
+    expect((await actors[10].agent.get(`/api/chats/${channel}/messages`)).status).toBe(403);
+    expect((await write(recipient, `chats/${channel}/read`, { messageId: lastId })).status).toBe(
+      200,
+    );
+    expect(
+      (await actors[recipient].agent.get('/api/chats/inbox')).body.items.find(
+        (c: { id: string }) => c.id === channel,
+      ).unread,
+    ).toBe(0);
+    expect((await actors[recipient].agent.get(events)).body.items).toEqual([]);
+    expect(
+      (await write(recipient, `chats/${channel}/messages`, { content: 'Antwort' })).status,
+    ).toBe(201);
+  });
+
+it('a real account link enables messaging; inactive, missing and self accounts stay distinct', async () => {
+  const member = await db.member.create({ data: { name: 'Link test member', rank: 7 } });
+  const { passwordHash } = await db.user.findUniqueOrThrow({ where: { id: actors[7].id } });
+  const user = await db.user.create({
+    data: {
+      icName: member.name,
+      normalizedName: member.name.toLowerCase(),
+      rankId: 7,
+      passwordHash,
+      mustChangePassword: false,
+    },
+  });
+  const directoryEntry = async () => {
+    const response = await actors[1].agent.get('/api/member-info/members?q=Link%20test');
+    expect(response.status).toBe(200);
+    return response.body.items.find((m: { id: string }) => m.id === member.id);
+  };
+  // Equal names do not prove identity. Only the explicit Member.userId link permits contact.
+  expect(await directoryEntry()).toMatchObject({
+    canMessage: false,
+    accessLabel: 'Kein Konto verknüpft',
+  });
+  const missing = await write(1, 'chats/direct', { memberId: member.id });
+  expect(missing.status).toBe(409);
+  expect(missing.body.error.message).toContain('kein Benutzerkonto verknüpft');
+  const link = await actors[12].agent
+    .patch(`/api/members/${member.id}`)
+    .set('Origin', origin)
+    .set('X-CSRF-Token', actors[12].csrf)
+    .send({ userId: user.id });
+  expect(link.status, JSON.stringify(link.body)).toBe(200);
+  expect(await directoryEntry()).toMatchObject({ canMessage: true, accessLabel: 'Verfügbar' });
+  const chat = await write(1, 'chats/direct', { memberId: member.id });
+  expect(chat.status).toBe(200);
+  expect((await write(1, 'chats/direct', { memberId: member.id })).body.id).toBe(chat.body.id);
+  await db.user.update({ where: { id: user.id }, data: { status: 'INAKTIV' } });
+  expect(await directoryEntry()).toMatchObject({
+    canMessage: false,
+    accessLabel: 'Zugang deaktiviert',
+  });
+  const disabled = await write(1, 'chats/direct', { memberId: member.id });
+  expect(disabled.status).toBe(409);
+  expect(disabled.body.error.message).toContain('deaktiviert');
+  await db.user.update({ where: { id: user.id }, data: { status: 'AKTIV' } });
+  expect((await write(1, 'chats/direct', { memberId: member.id })).body.id).toBe(chat.body.id);
+  const own = await actors[7].agent.get('/api/member-info/members?q=Member%207');
+  expect(own.body.items.find((m: { id: string }) => m.id === actors[7].memberId)).toMatchObject({
+    canMessage: false,
+    accessLabel: 'Du',
+  });
+  expect((await write(1, 'chats/direct', { memberId: randomUUID() })).status).toBe(404);
 });
 
 it('rechecks disabled accounts for sends, reads, inbox, directory and media', async () => {

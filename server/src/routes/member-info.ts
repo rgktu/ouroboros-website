@@ -37,8 +37,13 @@ memberInfoRouter.get('/members', async (req, res) => {
       ...member,
       rankName: ranks[member.rank - 1] ?? '',
       canMessage: user?.status === 'AKTIV' && user.id !== req.user!.id,
-      accessLabel:
-        user?.id === req.user!.id ? 'Du' : user?.status === 'AKTIV' ? 'Verfügbar' : 'Kein Zugang',
+      accessLabel: !user
+        ? 'Kein Konto verknüpft'
+        : user.id === req.user!.id
+          ? 'Du'
+          : user.status === 'AKTIV'
+            ? 'Verfügbar'
+            : 'Zugang deaktiviert',
     })),
     total,
     page,

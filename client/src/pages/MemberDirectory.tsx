@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MessageSquare, Search } from 'lucide-react';
+import { MessageSquare, RefreshCw, Search } from 'lucide-react';
 import { useDebounce, useQuery } from '../hooks/useQuery';
 import { post, queryString } from '../services/api';
 import { useToast } from '../context/Toast';
@@ -44,6 +44,7 @@ export function MemberDirectory() {
       navigate(`/messages/${chat.id}`);
     } catch (e) {
       notify((e as Error).message, true);
+      reload();
     } finally {
       setBusy(null);
     }
@@ -53,7 +54,7 @@ export function MemberDirectory() {
       <PageHeading
         title="Mitglieder"
         eyebrow="MITGLIEDERBEREICH"
-        description="Das gemeinsame Mitgliederverzeichnis."
+        description="Das gemeinsame Mitgliederverzeichnis. Private Nachrichten sind mit verknüpftem, aktivem Benutzerkonto für alle Ränge verfügbar."
       />
       <section className="list-section">
         <div className="list-toolbar">
@@ -69,6 +70,10 @@ export function MemberDirectory() {
               }}
             />
           </div>
+          <button className="button secondary" disabled={loading || busy !== null} onClick={reload}>
+            <RefreshCw size={16} />
+            Liste aktualisieren
+          </button>
         </div>
         {error ? (
           <ErrorState message={error} retry={reload} />

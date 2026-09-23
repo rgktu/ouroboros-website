@@ -105,8 +105,15 @@ chatsRouter.post('/direct', async (req, res) => {
     where: { id: memberId, deletedAt: null },
     select: { userId: true, user: { select: { status: true } } },
   });
-  if (!member?.userId || member.user?.status !== 'AKTIV')
-    throw new AppError(409, 'UNAVAILABLE', 'Dieses Mitglied hat keinen aktiven Zugang.');
+  if (!member) throw new AppError(404, 'NOT_FOUND', 'Mitglied nicht gefunden.');
+  if (!member.userId || !member.user)
+    throw new AppError(
+      409,
+      'UNAVAILABLE',
+      'Mit diesem Mitglied ist noch kein Benutzerkonto verknüpft.',
+    );
+  if (member.user.status !== 'AKTIV')
+    throw new AppError(409, 'UNAVAILABLE', 'Das verknüpfte Benutzerkonto ist deaktiviert.');
   if (member.userId === req.user!.id)
     throw new AppError(400, 'SELF_CHAT', 'Du kannst dir nicht selbst schreiben.');
   const userIds = [req.user!.id, member.userId].sort();

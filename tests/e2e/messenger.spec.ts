@@ -62,7 +62,7 @@ for (const rank of [1, 8, 10, 12])
     await page.goto('/member-info/members');
     await expect(page.getByRole('heading', { name: 'Mitglieder', exact: true })).toBeVisible();
     await expect(page.getByRole('row').filter({ hasText: 'Directory no account' })).toContainText(
-      'Kein Zugang',
+      'Kein Konto verknüpft',
     );
     await expect(page.getByText('Hidden account information')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /Neuer Eintrag|Bearbeiten/ })).toHaveCount(0);
@@ -103,7 +103,10 @@ test('all five forms open cleanly with Vercel query metadata and save optional e
   ]) {
     await page.goto(`/${key}`);
     await page
-      .getByRole('button', { name: key === 'sanctions' ? 'Sanktion' : 'Neuer Eintrag', exact: true })
+      .getByRole('button', {
+        name: key === 'sanctions' ? 'Sanktion' : 'Neuer Eintrag',
+        exact: true,
+      })
       .click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
@@ -123,7 +126,12 @@ test('all five forms open cleanly with Vercel query metadata and save optional e
     const saved = page.waitForResponse(
       (r) => r.url().endsWith(`/api/${key}`) && r.request().method() === 'POST',
     );
-    await dialog.getByRole('button', { name: key === 'sanctions' ? 'Sanktion speichern' : 'Speichern', exact: true }).click();
+    await dialog
+      .getByRole('button', {
+        name: key === 'sanctions' ? 'Sanktion speichern' : 'Speichern',
+        exact: true,
+      })
+      .click();
     expect((await saved).status()).toBe(201);
     await expect(dialog).toHaveCount(0);
   }
@@ -234,9 +242,17 @@ test('bilateral DM text, safe rendering, images/lightbox, real MediaRecorder and
   await expect
     .poll(() => player.evaluate((el: HTMLAudioElement) => el.currentTime))
     .toBeGreaterThan(0);
-  const download = await page.request.get(`/api/chats/attachments/${recordedMessage.attachment.id}/file`);
+  const download = await page.request.get(
+    `/api/chats/attachments/${recordedMessage.attachment.id}/file`,
+  );
   expect(download.ok()).toBe(true);
-  await page.getByLabel('Chat-Anhang', { exact: true }).setInputFiles({ name: 'uploaded-audio.webm', mimeType: 'audio/webm', buffer: await download.body() });
+  await page
+    .getByLabel('Chat-Anhang', { exact: true })
+    .setInputFiles({
+      name: 'uploaded-audio.webm',
+      mimeType: 'audio/webm',
+      buffer: await download.body(),
+    });
   await page.getByLabel('Nachricht', { exact: true }).fill('Audio aus Datei');
   await page.getByRole('button', { name: 'Senden', exact: true }).click();
   await expect(page.locator('.chat-messages audio')).toHaveCount(2);
@@ -248,10 +264,18 @@ test('bilateral DM text, safe rendering, images/lightbox, real MediaRecorder and
   await page.getByRole('button', { name: 'Audio aufnehmen' }).click();
   await expect(page.getByRole('alert')).toContainText('Mikrofonzugriff wurde nicht erlaubt');
   await page.evaluate(() => window.scrollTo(0, 0));
-  await page.screenshot({ path: '.runtime/screenshots/messenger-desktop.png', fullPage: true, animations: 'disabled' });
+  await page.screenshot({
+    path: '.runtime/screenshots/messenger-desktop.png',
+    fullPage: true,
+    animations: 'disabled',
+  });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  await page.screenshot({ path: '.runtime/screenshots/messenger-mobile.png', fullPage: true, animations: 'disabled' });
+  await page.screenshot({
+    path: '.runtime/screenshots/messenger-mobile.png',
+    fullPage: true,
+    animations: 'disabled',
+  });
   await context.close();
 });
 
