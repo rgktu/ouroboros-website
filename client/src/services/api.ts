@@ -1,3 +1,4 @@
+import { clearQueryCache, invalidateMutation } from './query-cache';
 let csrf = '';
 export class ApiError extends Error {
   constructor(
@@ -23,8 +24,10 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   }
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
-    if (response.status === 401 && path !== '/auth/login')
+    if (response.status === 401 && path !== '/auth/login') {
+      clearQueryCache();
       window.dispatchEvent(new Event('session-expired'));
+    }
     throw new ApiError(
       body.error?.message ?? 'Der Vorgang konnte nicht abgeschlossen werden.',
       response.status,
@@ -33,6 +36,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
     );
   }
   if (body.csrfToken) csrf = body.csrfToken;
+  if (options.method && !['GET', 'HEAD'].includes(options.method)) invalidateMutation(path);
   return body as T;
 }
 export const post = <T>(path: string, body: unknown = {}) =>

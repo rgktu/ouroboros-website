@@ -5,6 +5,7 @@ import { useToast } from '../context/Toast';
 import { patch } from '../services/api';
 import type { RecordData } from '../../../shared/resources';
 import { Spinner } from './UI';
+import { optimisticRecord } from '../services/query-cache';
 
 export function CompleteTaskButton({
   resource,
@@ -30,12 +31,16 @@ export function CompleteTaskButton({
   async function complete() {
     if (busy) return;
     setBusy(true);
+    setDone(true);
+    const rollback = optimisticRecord(resource, task.id, { status: 'ERLEDIGT' });
     try {
       await patch(`/${resource}/${task.id}`, { status: 'ERLEDIGT' });
       setDone(true);
       notify('Aufgabe als erledigt markiert.');
       onChanged?.();
     } catch (error) {
+      rollback();
+      setDone(false);
       notify((error as Error).message, true);
     } finally {
       setBusy(false);
