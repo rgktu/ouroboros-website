@@ -60,15 +60,11 @@ interface DashboardData {
 export function Dashboard({ area }: { area?: 'warden' | 'money' | 'leadership' }) {
   const { user, can } = useAuth();
   const { data, error, loading, reload } = useQuery<DashboardData>(
-    area === 'warden' ? '/dashboard?area=warden' : '/dashboard',
+    can(`${area ?? 'home'}.view`) ? (area ? `/dashboard?area=${area}` : '/dashboard') : null,
   );
+  if (!can(`${area ?? 'home'}.view`)) return <ErrorState message="Keine Berechtigung für diesen Bereich." />;
   if (error) return <ErrorState message={error} retry={reload} />;
   if (loading || !data) return <Skeleton />;
-  if (
-    area &&
-    !mainResources.some((resource) => resource.group === area && can(`${resource.key}.view`))
-  )
-    return <ErrorState message="Keine Berechtigung für diesen Bereich." />;
   const greeting =
     new Date().getHours() < 11
       ? 'Guten Morgen'

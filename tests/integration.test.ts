@@ -601,6 +601,9 @@ describe('Protected uploads and account lifecycle', () => {
     expect(await db.contributionPayment.count({ where: { contributionId: next.id } })).toBe(1);
     const filtered = await admin.get('/api/contributions?week=40');
     expect(filtered.body.summary).toEqual({
+      expected: '50000',
+      fulfilled: 100,
+      weekTotal: 1,
       open: 0,
       completed: 1,
       outstanding: '0',

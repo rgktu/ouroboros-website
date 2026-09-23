@@ -5,6 +5,7 @@ import { useDebounce, useQuery } from '../hooks/useQuery';
 import { post, queryString } from '../services/api';
 import { useToast } from '../context/Toast';
 import { useMessenger } from '../context/Messenger';
+import { useAuth } from '../context/Auth';
 import {
   Badge,
   Empty,
@@ -25,6 +26,7 @@ interface DirectoryMember {
   accessLabel: string;
 }
 export function MemberDirectory() {
+  const { can } = useAuth();
   const [q, setQ] = useState('');
   const search = useDebounce(q);
   const [page, setPage] = useState(1);
@@ -33,7 +35,7 @@ export function MemberDirectory() {
   const notify = useToast();
   const messenger = useMessenger();
   const { data, loading, error, reload } = useQuery<{ items: DirectoryMember[]; total: number }>(
-    `/member-info/members?${queryString({ page, q: search })}`,
+    can('info-members.view') ? `/member-info/members?${queryString({ page, q: search })}` : null,
   );
   async function message(id: string) {
     if (busy) return;
@@ -49,6 +51,7 @@ export function MemberDirectory() {
       setBusy(null);
     }
   }
+  if (!can('info-members.view')) return <ErrorState message="Keine Berechtigung für diesen Bereich." />;
   return (
     <>
       <PageHeading

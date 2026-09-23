@@ -31,7 +31,7 @@ export async function seed() {
       await tx.faction.createMany({ data: factionSeeds.map(([name, leadership]) => ({ name, leadership })), skipDuplicates: true });
       await tx.setting.create({ data: { key: 'factionsSeeded', value: 'true' } });
     }
-    await tx.setting.upsert({ where: { key: 'weeklyAmount' }, create: { key: 'weeklyAmount', value: '0' }, update: {} });
+    await tx.setting.upsert({ where: { key: 'weeklyAmount' }, create: { key: 'weeklyAmount', value: '50000' }, update: {} });
     await tx.setting.upsert({ where: { key: 'notice' }, create: { key: 'notice', value: '' }, update: {} });
   }, { maxWait: 30000, timeout: 60000 });
   if (await db.user.count() === 0) {

@@ -51,6 +51,22 @@ export const permissionNames = [
   'members.lookup',
   'memberInfo.view',
   'memberInfo.manage',
+  ...[
+    'info-members',
+    'info-rules',
+    'info-sanctions',
+    'info-vehicles',
+    'info-properties',
+    'info-concept',
+    'info-routes',
+    'warden',
+    'money',
+    'home',
+    'search',
+  ].map((area) => `${area}.view`),
+  ...['info-rules', 'info-vehicles', 'info-properties', 'info-concept'].map(
+    (area) => `${area}.manage`,
+  ),
 ];
 export const delegablePermissions = operationalAreas.flatMap((area) => [
   `${area}.view`,
@@ -58,27 +74,63 @@ export const delegablePermissions = operationalAreas.flatMap((area) => [
 ]);
 export function expandAdditionalPermissions(input: string[]) {
   const result = new Set(input);
-  for (const permission of input) {
+  for (const action of ['view', 'manage']) {
+    if (input.includes(`memberInfo.${action}`))
+      for (const name of permissionNames.filter(
+        (p) => p.startsWith('info-') && p.endsWith(`.${action}`),
+      ))
+        result.add(name);
+  }
+  for (const permission of [...result]) {
     const view = permission.replace(/\.manage$/, '.view');
     if (permissionNames.includes(view)) result.add(view);
   }
   if (input.includes('accounts.manage')) result.add('users.view');
-  if (input.some((p) => /^(contributions|sanctions|money-tasks)\./.test(p))) result.add('members.lookup');
+  if (input.some((p) => /^(contributions|sanctions|money-tasks)\./.test(p)))
+    result.add('members.lookup');
   return [...result].sort();
 }
 export function rankPermissions(rank: number): string[] {
   if (rank >= 10 && rank <= 12) return [...permissionNames];
+  const member = [
+    'memberInfo.view',
+    'home.view',
+    'search.view',
+    ...['members', 'rules', 'sanctions', 'vehicles', 'properties', 'concept', 'routes'].map(
+      (s) => `info-${s}.view`,
+    ),
+  ];
   if (rank === 8 || rank === 9)
-    return [...delegablePermissions, 'members.lookup', 'memberInfo.view'];
-  return rank >= 1 && rank <= 7 ? ['memberInfo.view'] : [];
+    return [...delegablePermissions, 'members.lookup', 'warden.view', 'money.view', ...member];
+  return rank >= 1 && rank <= 7 ? member : [];
 }
 
-// Member information uses the same permission resolver on the server and in the UI.
+// Resolve once from persisted rank defaults and explicit overrides. Denials always win.
+export function resolvePermissions(
+  defaults: string[],
+  overrides: { permissionName: string; allowed: boolean }[],
+) {
+  const denied = new Set(overrides.filter((p) => !p.allowed).map((p) => p.permissionName));
+  const grants = expandAdditionalPermissions(
+    overrides.filter((p) => p.allowed).map((p) => p.permissionName),
+  );
+  return [...new Set([...defaults, ...grants])].filter((p) => !denied.has(p)).sort();
+}
+
+// A blocked view also prevents writes, including direct API calls.
 export function hasPermission(user: Pick<SessionUser, 'permissions'>, permission: string) {
-  const resolved = /^info-(rules|vehicles|properties|concept)\.(view|manage)$/.test(permission)
-    ? `memberInfo.${permission.split('.').at(-1)}`
-    : permission;
-  return user.permissions.includes(resolved);
+  if (!user.permissions.includes(permission)) return false;
+  if (
+    permission === 'accounts.manage' &&
+    (!user.permissions.includes('users.view') || !user.permissions.includes('users.manage'))
+  )
+    return false;
+  const view = permission.replace(/\.manage$/, '.view');
+  return (
+    !permission.endsWith('.manage') ||
+    !permissionNames.includes(view) ||
+    user.permissions.includes(view)
+  );
 }
 
 export interface SessionUser {

@@ -1,5 +1,10 @@
-import { useState, type FormEvent } from 'react';
-import { permissionNames, ranks } from '../../../shared/permissions';
+﻿import { useState, type FormEvent } from 'react';
+import {
+  permissionNames,
+  ranks,
+  resolvePermissions,
+  hasPermission,
+} from '../../../shared/permissions';
 import { resourceMap } from '../../../shared/resources';
 import { useAuth } from '../context/Auth';
 import { useToast } from '../context/Toast';
@@ -13,90 +18,75 @@ interface PermissionState {
   rank: number;
   rankPermissions: string[];
   additionalPermissions: string[];
+  deniedPermissions: string[];
 }
 const groups = [
-  { name: 'Mitglieder', areas: ['members', 'memberInfo'] },
+  {
+    name: 'Mitgliederbereich',
+    areas: [
+      'memberInfo',
+      'info-members',
+      'info-rules',
+      'info-sanctions',
+      'info-vehicles',
+      'info-properties',
+      'info-concept',
+      'info-routes',
+    ],
+  },
   {
     name: 'Routenverwaltung',
-    areas: ['routes', 'families', 'civilians', 'contacts', 'agreements', 'warden-tasks'],
+    areas: ['warden', 'routes', 'families', 'civilians', 'contacts', 'agreements', 'warden-tasks'],
   },
   {
     name: 'Sanktionen & Abgaben',
-    areas: ['sanctions', 'sanction-catalog', 'contributions', 'money-tasks'],
+    areas: ['money', 'contributions', 'sanctions', 'sanction-catalog', 'money-tasks'],
   },
   {
-    name: 'Fraktionen',
+    name: 'Leadership',
     areas: [
+      'leadership',
+      'members',
       'factions',
       'faction-contacts',
       'faction-businesses',
       'faction-information',
       'faction-routes',
+      'users',
+      'leadership-tasks',
+      'decisions',
+      'meetings',
+      'notes',
     ],
   },
-  {
-    name: 'Leadership',
-    areas: ['leadership', 'leadership-tasks', 'decisions', 'meetings', 'notes'],
-  },
-  { name: 'Verlauf / System', areas: ['audit', 'users', 'accounts', 'settings'] },
+  { name: 'System', areas: ['home', 'search', 'audit', 'settings', 'accounts'] },
 ];
-const special: Record<string, [string, string]> = {
-  'members.lookup': [
-    'Mitglieder auswählen',
-    'Namen und Rang in Auswahlfeldern sehen, etwa bei Abgaben und Sanktionen.',
-  ],
-  'memberInfo.view': [
-    'Mitgliederbereich ansehen',
-    'Freigegebene interne Informationen und den Sanktionskatalog lesen.',
-  ],
-  'memberInfo.manage': [
-    'Mitgliederinformationen verwalten',
-    'Regelwerk, Fahrzeuge, Anwesen und Konzept bearbeiten.',
-  ],
-  'accounts.manage': [
-    'Konten und Berechtigungen verwalten',
-    'Benutzerkonten, Ränge, Zusatzrechte, Passwörter und Sitzungen verwalten.',
-  ],
-  'audit.view': [
-    'Verlauf ansehen',
-    'Den globalen Änderungsverlauf mit Bearbeitern und Änderungen lesen.',
-  ],
-  'users.manage': [
-    'Benutzer-Verwaltungsrecht',
-    'Bestehendes Benutzerrecht. Konto- und Rechteänderungen benötigen zusätzlich „Konten und Berechtigungen verwalten“.',
-  ],
-  'leadership.view': [
-    'Leadership öffnen',
-    'Den Leadership-Bereich öffnen; einzelne Akten benötigen ihre eigenen Leserechte.',
-  ],
-  'leadership.manage': [
-    'Leadership-Verwaltungsrecht',
-    'Bestehende Leadership-Freigabe; Verwaltungsaktionen benötigen die jeweiligen Fachrechte.',
-  ],
+const labels: Record<string, string> = {
+  memberInfo: 'Übersicht / bisherige Sammelfreigabe',
+  'info-members': 'Mitgliederverzeichnis',
+  'info-sanctions': 'Sanktionsliste',
+  'info-routes': 'Routenverwaltung (nur lesen)',
+  warden: 'Übersicht',
+  money: 'Übersicht',
+  leadership: 'Übersicht',
+  users: 'Benutzerverwaltung',
+  home: 'Startseite',
+  search: 'Suche',
+  audit: 'Verlauf',
+  settings: 'Einstellungen',
+  accounts: 'Konten und Berechtigungen',
+  'leadership-tasks': 'Aufgaben (inaktiv)',
+  decisions: 'Entscheidungen (inaktiv)',
+  meetings: 'Besprechungen (inaktiv)',
+  notes: 'Notizen (inaktiv)',
 };
-function description(name: string): [string, string] {
-  if (special[name]) return special[name];
-  const [area, action] = name.split('.');
-  const label =
-    resourceMap[area]?.label ??
-    (area === 'users'
-      ? 'Benutzerkonten'
-      : area === 'settings'
-        ? 'Einstellungen'
-        : area === 'leadership-tasks'
-          ? 'Leadership-Aufgaben (derzeit kein aktiver Bereich)'
-          : area);
-  return action === 'view'
-    ? [`${label} ansehen`, 'Einträge, Details und den zugehörigen Verlauf lesen.']
-    : [
-        `${label} verwalten`,
-        'Einträge erstellen, bearbeiten und archivieren; zugehörige Dateien verwalten, soweit verfügbar.',
-      ];
-}
 export function MemberPermissions({ userId }: { userId: string | null }) {
+  const { user, can } = useAuth();
+  const allowed = user!.rank >= 10 && can('accounts.manage');
   const { data, loading, error, reload } = useQuery<PermissionState>(
-    userId ? `/users/${userId}/permissions` : null,
+    allowed && userId ? `/users/${userId}/permissions` : null,
   );
+  if (!allowed) return null;
   return (
     <section className="panel member-permissions">
       <div className="section-heading">
@@ -104,18 +94,14 @@ export function MemberPermissions({ userId }: { userId: string | null }) {
       </div>
       {!userId ? (
         <p className="muted">
-          Kein Zugang verknüpft. Zusatzrechte gehören zu einem bestehenden Benutzerkonto.
+          Kein Zugang verknüpft. Berechtigungen gehören zu einem Benutzerkonto.
         </p>
       ) : error ? (
         <ErrorState message={error} retry={reload} />
       ) : loading || !data ? (
         <Skeleton />
       ) : (
-        <PermissionForm
-          key={`${data.id}:${data.additionalPermissions.join(',')}`}
-          data={data}
-          onSaved={reload}
-        />
+        <PermissionForm key={JSON.stringify(data)} data={data} onSaved={reload} />
       )}
     </section>
   );
@@ -123,83 +109,119 @@ export function MemberPermissions({ userId }: { userId: string | null }) {
 function PermissionForm({ data, onSaved }: { data: PermissionState; onSaved: () => void }) {
   const { user, can } = useAuth();
   const notify = useToast();
-  const [selected, setSelected] = useState(data.additionalPermissions);
+  const initial = Object.fromEntries([
+    ...data.additionalPermissions.map((p) => [p, 'allow']),
+    ...data.deniedPermissions.map((p) => [p, 'deny']),
+  ]);
+  const [overrides, setOverrides] = useState<Record<string, string>>(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const self = user!.id === data.id;
-  const changed =
-    JSON.stringify([...selected].sort()) !== JSON.stringify([...data.additionalPermissions].sort());
+  const changed = permissionNames.some((p) => (overrides[p] ?? 'rank') !== (initial[p] ?? 'rank'));
+  const effective = {
+    permissions: resolvePermissions(
+      data.rankPermissions,
+      Object.entries(overrides)
+        .filter(([, value]) => value !== 'rank')
+        .map(([permissionName, value]) => ({ permissionName, allowed: value === 'allow' })),
+    ),
+  };
   async function save(e: FormEvent) {
     e.preventDefault();
     if (self || busy || !changed) return;
     setBusy(true);
     setError('');
     try {
-      await patch(`/users/${data.id}/permissions`, { permissions: selected });
-      notify('Zusatzrechte gespeichert. Der Benutzer muss sich erneut anmelden.');
+      await patch(`/users/${data.id}/permissions`, {
+        permissions: permissionNames.filter((p) => overrides[p] === 'allow'),
+        deniedPermissions: permissionNames.filter((p) => overrides[p] === 'deny'),
+      });
+      notify('Berechtigungen gespeichert. Der Benutzer muss sich erneut anmelden.');
       onSaved();
     } catch (e) {
       setError((e as Error).message);
-      notify((e as Error).message, true);
     } finally {
       setBusy(false);
     }
   }
+  const control = (name: string, label: string) => {
+    if (!permissionNames.includes(name)) return <span className="muted">—</span>;
+    const byRank = data.rankPermissions.includes(name);
+    const value = overrides[name] ?? 'rank';
+    return (
+      <label className="permission-choice">
+        <select
+          aria-label={`${label}: ${name.endsWith('.view') ? 'Ansehen' : name.endsWith('.lookup') ? 'Auswählen' : 'Bearbeiten'}`}
+          value={value}
+          disabled={self || busy}
+          onChange={(e) => setOverrides((previous) => ({ ...previous, [name]: e.target.value }))}
+        >
+          <option value="rank">Rang-Standard ({byRank ? 'erlaubt' : 'kein Zugriff'})</option>
+          <option value="allow" disabled={!can(name) && value !== 'allow'}>
+            Individuell erlaubt
+          </option>
+          <option value="deny">Individuell gesperrt</option>
+        </select>
+        <small className={hasPermission(effective, name) ? 'green-text' : 'muted'}>
+          {hasPermission(effective, name) ? 'Effektiv erlaubt' : 'Effektiv gesperrt'}
+          {name.endsWith('.manage') &&
+          effective.permissions.includes(name) &&
+          !hasPermission(effective, name)
+            ? ' · Ansehen fehlt'
+            : ''}
+        </small>
+      </label>
+    );
+  };
   return (
     <form onSubmit={save}>
       <p>
         Zugang: <strong>{data.icName}</strong> · Rang {data.rank} · {ranks[data.rank - 1]}
       </p>
       <p className="muted">
-        Rangrechte bleiben erhalten. Zusatzrechte erweitern den Zugriff, ohne den Rang zu ändern.
-        Verwaltungsrechte ergänzen benötigte Leserechte automatisch.
+        Sperre vor Freigabe vor Rang-Standard. Bearbeiten benötigt auch Ansehen. „Rang-Standard“
+        entfernt die individuelle Ausnahme.
       </p>
       {self && (
-        <p className="form-hint">Die eigenen Zusatzrechte können hier nicht geändert werden.</p>
+        <p className="form-hint">Die eigenen Berechtigungen können hier nicht geändert werden.</p>
       )}
-      {groups.map((group) => (
-        <details key={group.name} className="member-permission-group">
+      {groups.map((group, index) => (
+        <details key={group.name} className="member-permission-group" open={index === 0}>
           <summary>
             {group.name}
             <span>
-              {selected.filter((p) => group.areas.includes(p.split('.')[0])).length} Zusatzrechte
+              {
+                Object.entries(overrides).filter(
+                  ([name, value]) => group.areas.includes(name.split('.')[0]) && value !== 'rank',
+                ).length
+              }{' '}
+              Ausnahmen
             </span>
           </summary>
-          {permissionNames
-            .filter((p) => group.areas.includes(p.split('.')[0]))
-            .map((name) => {
-              const byRank = data.rankPermissions.includes(name);
-              const extra = selected.includes(name);
-              const [label, hint] = description(name);
-              return (
-                <label key={name} className="member-permission-row">
-                  <input
-                    type="checkbox"
-                    aria-label={`Zusatzrecht: ${label}`}
-                    checked={extra}
-                    disabled={busy || self || (!extra && (byRank || !can(name)))}
-                    onChange={(e) =>
-                      setSelected((previous) =>
-                        e.target.checked ? [...previous, name] : previous.filter((p) => p !== name),
-                      )
-                    }
-                  />
-                  <span>
-                    <strong>{label}</strong>
-                    <small>{hint}</small>
-                    <span className="member-permission-source">
-                      {byRank ? 'Durch Rang' : 'Nicht im Rang enthalten'}
-                      {extra ? ' · Individuell zusätzlich' : ''}
-                    </span>
-                  </span>
-                </label>
-              );
-            })}
+          <div className="permission-grid permission-head">
+            <strong>Bereich</strong>
+            <strong>Ansehen</strong>
+            <strong>Bearbeiten</strong>
+          </div>
+          {group.areas.map((area) => {
+            const label = labels[area] ?? resourceMap[area]?.label ?? area;
+            return (
+              <div className="permission-grid" key={area}>
+                <span>{label}</span>
+                {control(`${area}.view`, label)}
+                {control(`${area}.manage`, label)}
+              </div>
+            );
+          })}
         </details>
       ))}
+      <details className="member-permission-group">
+        <summary>Mitgliederauswahl</summary>
+        {control('members.lookup', 'Mitglieder in Formularen auswählen')}
+      </details>
       <p className="form-hint">
-        Nachrichten: Gruppen bleiben ranggebunden – Allgemein ab Rang 1, Verwaltung ab Rang 8,
-        Leadership ab Rang 10. Direktnachrichten sind für aktive Zugänge verfügbar.
+        Nachrichtengruppen behalten ihre Ranglogik: Allgemein ab Rang 1, Verwaltung ab Rang 8,
+        Leadership ab Rang 10.
       </p>
       {error && (
         <p className="form-error" role="alert">
@@ -208,7 +230,7 @@ function PermissionForm({ data, onSaved }: { data: PermissionState; onSaved: () 
       )}
       {!self && (
         <button className="button primary" disabled={busy || !changed}>
-          {busy && <Spinner />}Zusatzrechte speichern
+          {busy && <Spinner />}Berechtigungen speichern
         </button>
       )}
     </form>

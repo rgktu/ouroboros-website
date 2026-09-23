@@ -75,10 +75,10 @@ export function Layout() {
         <div className="sidebar-rule" />
         <nav aria-label="Hauptnavigation">
           <span className="nav-caption">ÜBERBLICK</span>
-          <NavLink to="/" end className="nav-item" onClick={() => setMobile(false)}>
+          {can('home.view') && <NavLink to="/" end className="nav-item" onClick={() => setMobile(false)}>
             <LayoutDashboard size={19} />
             <span>Startseite</span>
-          </NavLink>
+          </NavLink>}
           <span className="nav-caption area-caption">VERWALTUNG</span>
           {[
             {
@@ -86,8 +86,8 @@ export function Layout() {
               title: 'Mitgliederbereich',
               icon: BookOpen,
               links: [
-                { to: '/member-info', label: 'Übersicht' },
-                ...infoSections.map((s) => ({ to: `/member-info/${s.key}`, label: s.label })),
+                ...(can('memberInfo.view') ? [{ to: '/member-info', label: 'Übersicht' }] : []),
+                ...infoSections.filter((s) => can(`info-${s.key}.view`)).map((s) => ({ to: `/member-info/${s.key}`, label: s.label })),
               ],
             },
             {
@@ -98,7 +98,7 @@ export function Layout() {
                 .filter((c) => canChat(user!, c.key))
                 .map((c) => ({ to: `/messages/${c.key.toLowerCase()}`, label: `# ${c.name}` })),
             },
-          ].map((group) => (
+          ].filter((group) => group.links.length).map((group) => (
             <div className="nav-group" key={group.key}>
               <button
                 className={`nav-item group-button ${currentGroup === group.key ? 'group-active' : ''}`}
@@ -106,7 +106,7 @@ export function Layout() {
                 onClick={() => {
                   const open = expanded !== group.key;
                   setExpanded(open ? group.key : null);
-                  if (open) navigate(group.key === 'info' ? '/member-info' : '/messages');
+                  if (open) navigate(group.key === 'info' ? group.links[0].to : '/messages');
                 }}
               >
                 <group.icon size={19} />
@@ -129,7 +129,7 @@ export function Layout() {
             const available = mainResources.filter(
               (r) => r.group === group.key && can(`${r.key}.view`),
             );
-            if (!available.length && !(group.key === 'leadership' && can('users.view')))
+            if (!available.length && !can(`${group.key}.view`) && !(group.key === 'leadership' && can('users.view')))
               return null;
             const opened = expanded === group.key;
             return (
@@ -148,9 +148,9 @@ export function Layout() {
                 </button>
                 {opened && (
                   <div className="subnav">
-                    <NavLink to={`/${group.key}`} onClick={() => setMobile(false)}>
+                    {can(`${group.key}.view`) && <NavLink to={`/${group.key}`} onClick={() => setMobile(false)}>
                       Übersicht
-                    </NavLink>
+                    </NavLink>}
                     {available.map((r) => (
                       <NavLink key={r.key} to={`/${r.key}`} onClick={() => setMobile(false)}>
                         {r.label}
@@ -225,7 +225,7 @@ export function Layout() {
             </button>
             <span className="topbar-brand">INTERNES VERWALTUNGSSYSTEM</span>
           </div>
-          <form className="global-search" onSubmit={submit}>
+          {can('search.view') && <form className="global-search" onSubmit={submit}>
             <Search size={16} />
             <input
               aria-label="Verwaltung durchsuchen"
@@ -234,7 +234,7 @@ export function Layout() {
               onChange={(e) => setSearch(e.target.value)}
             />
             <kbd>↵</kbd>
-          </form>
+          </form>}
           <span className="topbar-date">
             {new Date().toLocaleDateString('de-DE', {
               day: '2-digit',

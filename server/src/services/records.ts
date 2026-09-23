@@ -10,7 +10,7 @@ import { audit } from './audit.js';
 
 export type Row = Record<string, unknown> & { id: string; name: string; status: string };
 export function publishedFilter(resource: Resource, actor: SessionUser) {
-  return ['info-rules', 'info-concept'].includes(resource.key) && !can(actor, 'memberInfo.manage')
+  return ['info-rules', 'info-concept'].includes(resource.key) && !can(actor, `${resource.key}.manage`)
     ? { status: 'AKTIV' }
     : {};
 }
@@ -210,7 +210,8 @@ export async function listRecords(resource: Resource, input: unknown, actor: Ses
   );
   let summary;
   if (resource.key === 'contributions') {
-    const filter = where as Prisma.WeeklyContributionWhereInput;
+    // Week totals remain stable when the member list is searched or filtered.
+    const filter: Prisma.WeeklyContributionWhereInput = { deletedAt: null, ...(filters.week ? { week: filters.week } : {}), ...(filters.year ? { year: filters.year } : {}) };
     const [totals, unpaid, open, completed] = await Promise.all([
       db.weeklyContribution.aggregate({ where: filter, _sum: { received: true } }),
       db.weeklyContribution.aggregate({
@@ -222,7 +223,14 @@ export async function listRecords(resource: Resource, input: unknown, actor: Ses
       }),
       db.weeklyContribution.count({ where: { AND: [filter, { status: 'ERHALTEN' }] } }),
     ]);
+    const received = totals._sum.received ?? new Prisma.Decimal(0);
+    // An exemption waives the remaining debt; previously booked payments stay in the ledger.
+    const expected = (unpaid._sum.expected ?? new Prisma.Decimal(0)).plus(received).minus(unpaid._sum.received ?? 0);
+    const weekTotal = await db.weeklyContribution.count({ where: filter });
     summary = {
+      expected: expected.toString(),
+      fulfilled: expected.gt(0) ? Number(received.div(expected).mul(100).toFixed(1)) : weekTotal ? 100 : 0,
+      weekTotal,
       open,
       completed,
       outstanding: (unpaid._sum.expected ?? new Prisma.Decimal(0))
@@ -303,6 +311,8 @@ async function applyBusinessRules(
   before?: Row,
 ) {
   const merged = { ...before, ...data };
+  if (resource.key === 'routes' && merged.memberPublication === 'FREIGEGEBEN' && !String(merged.memberTitle ?? '').trim())
+    throw new AppError(400, 'PUBLICATION', 'Bitte einen Titel für die Mitgliederansicht eintragen.');
   if (
     merged.startsAt &&
     merged.endsAt &&
@@ -335,6 +345,7 @@ async function applyBusinessRules(
       ) {
         data.receivedAt = Number(merged.received) > 0 ? new Date() : null;
         data.processedBy = actor.icName;
+        data.completedAt = data.status === 'ERHALTEN' ? new Date() : null;
       }
     } else if (resource.key === 'sanctions' && merged.status === 'BEZAHLT') {
       data.received = merged.amount;
@@ -375,14 +386,25 @@ export async function saveRecord(
   actor: SessionUser,
   id?: string,
   receiveAll = false,
+  payment?: { amount?: number; note?: string },
 ) {
+  demand(actor, `${resource.key}.manage`);
   const parsed = resourceSchema(resource, Boolean(id)).parse(input);
   return db.$transaction(async (tx) => {
+    if (resource.key === 'contributions' && !id) {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(999812)`;
+      if (!Object.prototype.hasOwnProperty.call(input, 'expected'))
+        parsed.expected = amountSchema.parse((await tx.setting.findUnique({ where: { key: 'weeklyAmount' } }))?.value ?? '50000');
+    }
     if (id) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${resource.key + id}))`;
     const before = id ? await findRecord(resource, id, tx) : undefined;
-    if (receiveAll && before && resource.key === 'contributions') {
-      parsed.received = Number(before.expected);
-      parsed.status = 'ERHALTEN';
+    if (before && resource.key === 'contributions' && (payment || receiveAll)) {
+      if (before.status === 'BEFREIT') throw new AppError(400, 'EXEMPT', 'Für befreite Mitglieder ist keine Zahlung offen.');
+      const open = new Prisma.Decimal(String(before.expected)).minus(String(before.received));
+      if (receiveAll && open.isZero()) return before;
+      const amount = receiveAll ? open : new Prisma.Decimal(payment!.amount!);
+      if (amount.lte(0) || amount.gt(open)) throw new AppError(400, 'AMOUNT', 'Die Zahlung muss größer als null sein und darf den offenen Betrag nicht übersteigen.');
+      parsed.received = new Prisma.Decimal(String(before.received)).plus(amount);
     }
     await validateReferences(resource, parsed, actor, tx, before);
     await applyBusinessRules(resource, parsed, actor, tx, before);
@@ -393,7 +415,7 @@ export async function saveRecord(
       const delta = new Prisma.Decimal(String(after.received)).minus(String(before?.received ?? 0));
       if (!delta.isZero())
         await tx.contributionPayment.create({
-          data: { contributionId: after.id, amount: delta, recordedBy: actor.id },
+          data: { contributionId: after.id, amount: delta, recordedBy: actor.id, note: payment?.note },
         });
     }
     if (resource.key === 'sanctions') {
@@ -404,6 +426,7 @@ export async function saveRecord(
         });
     }
     let action = `${eventPrefixes[resource.key] ?? resource.model.toUpperCase()}_${id ? 'UPDATE' : 'CREATE'}`;
+    if (payment) action = 'CONTRIBUTION_PAYMENT';
     if (resource.key === 'faction-information' && !id) action = 'FACTION_INFO_ADD';
     if (resource.key === 'sanctions' && after.status === 'BEZAHLT' && before?.status !== 'BEZAHLT')
       action = 'SANCTION_PAID';
@@ -420,7 +443,7 @@ export async function saveRecord(
       entityId: after.id,
       description: `${resource.singular} „${after.name}“ ${id ? 'aktualisiert' : 'erstellt'}.`,
       before,
-      after,
+      after: payment ? { ...after, paymentNote: payment.note ?? null } : after,
     });
     return after;
   });

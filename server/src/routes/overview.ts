@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import { db } from '../database/client.js';
-import { can, requirePermission } from '../permissions/access.js';
+import { can, demand, requirePermission } from '../permissions/access.js';
 import { resources } from '../../../shared/resources.js';
 import { repository } from '../services/records.js';
 import { audit } from '../services/audit.js';
@@ -11,10 +11,8 @@ import { amountSchema } from '../../../shared/validation.js';
 export const overviewRouter = Router();
 overviewRouter.get('/dashboard', async (req, res) => {
   const user = req.user!;
-  const area =
-  typeof req.query.area === 'string' && req.query.area === 'warden'
-    ? 'warden'
-    : undefined;
+  const area = z.enum(['warden', 'money', 'leadership']).optional().parse(req.query.area);
+  demand(user, `${area ?? 'home'}.view`);
   const visible = resources.filter(
     (r) => r.group !== 'info' && (!area || r.group === area) && can(user, `${r.key}.view`),
   );
@@ -32,7 +30,7 @@ overviewRouter.get('/dashboard', async (req, res) => {
     });
   }
   let financial;
-  if (!area && can(user, 'contributions.view')) {
+  if ((!area || area === 'money') && can(user, 'contributions.view')) {
     const sums = await db.weeklyContribution.aggregate({
       where: { deletedAt: null, status: { not: 'BEFREIT' } },
       _sum: { expected: true, received: true },
@@ -59,7 +57,7 @@ overviewRouter.get('/dashboard', async (req, res) => {
     };
   }
   let sanctions;
-  if (!area && can(user, 'sanctions.view'))
+  if ((!area || area === 'money') && can(user, 'sanctions.view'))
     sanctions = {
       open: await db.sanction.count({ where: { deletedAt: null, status: 'OFFEN' } }),
       overdue: await db.sanction.count({
@@ -154,7 +152,7 @@ overviewRouter.get('/dashboard', async (req, res) => {
     recentRoutes,
   });
 });
-overviewRouter.get('/search', async (req, res) => {
+overviewRouter.get('/search', requirePermission('search.view'), async (req, res) => {
   const { q } = z
     .object({ q: z.string().trim().min(2).max(100) })
     .strict()

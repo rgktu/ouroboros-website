@@ -29,6 +29,9 @@ export function RouteForm({
   const [notes, setNotes] = useState(String(record?.notes ?? ''));
   const [description, setDescription] = useState(String(record?.description ?? ''));
   const [status, setStatus] = useState(record?.status ?? 'AKTIV');
+  const [memberPublication, setMemberPublication] = useState(String(record?.memberPublication ?? 'INTERN'));
+  const [memberTitle, setMemberTitle] = useState(String(record?.memberTitle ?? ''));
+  const [memberDescription, setMemberDescription] = useState(String(record?.memberDescription ?? ''));
   const [pending, setPending] = useState<PendingImage[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -86,6 +89,7 @@ export function RouteForm({
         notes,
         description,
         status,
+        memberPublication, memberTitle, memberDescription,
       });
       const route = saved.current
         ? await patch<RecordData>(`/routes/${saved.current.id}`, input)
@@ -190,6 +194,15 @@ export function RouteForm({
               />
             </label>
           </div>
+          <details className="route-extra">
+            <summary>Freigabe für Mitglieder</summary>
+            <p className="form-hint">Mitglieder sehen ausschließlich den hier eingetragenen Titel und Informationstext. Interne Angaben und Bilder bleiben geschützt.</p>
+            <div className="form-grid">
+              <label>Mitgliederansicht<select value={memberPublication} onChange={(e) => setMemberPublication(e.target.value)}><option value="INTERN">Nicht freigegeben</option><option value="FREIGEGEBEN">Für Mitglieder freigegeben</option></select></label>
+              <label>Titel für Mitglieder<input value={memberTitle} onChange={(e) => setMemberTitle(e.target.value)} maxLength={200} required={memberPublication === 'FREIGEGEBEN'} /></label>
+              <label className="full">Informationen für Mitglieder<textarea value={memberDescription} onChange={(e) => setMemberDescription(e.target.value)} maxLength={20000} rows={3} /></label>
+            </div>
+          </details>
           <details className="route-extra">
             <summary>Weitere Angaben</summary>
             <div className="form-grid">

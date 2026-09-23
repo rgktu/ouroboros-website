@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { resources, resourceMap } from '../../../shared/resources.js';
-import { idSchema } from '../../../shared/validation.js';
+import { idSchema, amountSchema } from '../../../shared/validation.js';
+import { audit } from '../services/audit.js';
 import { requirePermission, demand } from '../permissions/access.js';
 import {
   archiveRecord,
@@ -46,9 +47,24 @@ resourcesRouter.get(
   requirePermission('contributions.view'),
   async (_req, res) => {
     const setting = await db.setting.findUnique({ where: { key: 'weeklyAmount' } });
-    res.json({ weeklyAmount: setting?.value ?? '0' });
+    res.json({ weeklyAmount: setting?.value ?? '50000' });
   },
 );
+resourcesRouter.patch('/contributions/defaults', requirePermission('contributions.manage'), async (req, res) => {
+  const { weeklyAmount } = z.object({ weeklyAmount: amountSchema }).strict().parse(req.body);
+  const result = await db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(999812)`;
+    const before = await tx.setting.findUnique({ where: { key: 'weeklyAmount' } });
+    const after = await tx.setting.upsert({ where: { key: 'weeklyAmount' }, create: { key: 'weeklyAmount', value: String(weeklyAmount) }, update: { value: String(weeklyAmount) } });
+    await audit(tx, req.user!, { action: 'CONTRIBUTION_DEFAULT_UPDATE', area: 'contributions', entityType: 'settings', entityId: 'weeklyAmount', description: 'Standard-Wochenabgabe geändert.', before, after });
+    return { weeklyAmount: after.value };
+  });
+  res.json(result);
+});
+resourcesRouter.post('/contributions/:id/payment', requirePermission('contributions.manage'), async (req, res) => {
+  const input = z.object({ amount: amountSchema.optional(), complete: z.boolean().default(false), note: z.string().trim().max(2000).optional() }).strict().refine((body) => body.complete || (body.amount !== undefined && body.amount > 0), 'Bitte einen Zahlungsbetrag eingeben.').parse(req.body);
+  res.json(await saveRecord(resourceMap.contributions, {}, req.user!, idSchema.parse(req.params.id), input.complete, input));
+});
 resourcesRouter.post(
   '/sanctions/:id/receive',
   requirePermission('sanctions.manage'),
@@ -114,7 +130,7 @@ for (const resource of resources) {
     requirePermission(`${resource.key}.view`),
     async (req, res) => {
       const id = idSchema.parse(req.params.id);
-      if (resource.group === 'info') demand(req.user!, 'memberInfo.manage');
+      if (resource.group === 'info') demand(req.user!, `${resource.key}.manage`);
       await findRecord(resource, id);
       const { page } = z
         .object({

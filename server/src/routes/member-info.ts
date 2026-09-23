@@ -3,13 +3,9 @@ import { db } from '../database/client.js';
 import { requirePermission } from '../permissions/access.js';
 import { listQuerySchema } from '../../../shared/validation.js';
 import { ranks } from '../../../shared/permissions.js';
-import { canUseMessenger } from '../../../shared/chats.js';
-import { AppError } from '../utils/errors.js';
 
 export const memberInfoRouter = Router();
-memberInfoRouter.get('/members', async (req, res) => {
-  if (!canUseMessenger(req.user!))
-    throw new AppError(403, 'FORBIDDEN', 'Kein Zugriff auf das Mitgliederverzeichnis.');
+memberInfoRouter.get('/members', requirePermission('info-members.view'), async (req, res) => {
   const { page, pageSize, q } = listQuerySchema.parse(req.query);
   const where = {
     deletedAt: null,
@@ -50,7 +46,7 @@ memberInfoRouter.get('/members', async (req, res) => {
     pageSize,
   });
 });
-memberInfoRouter.get('/sanctions', requirePermission('memberInfo.view'), async (req, res) => {
+memberInfoRouter.get('/sanctions', requirePermission('info-sanctions.view'), async (req, res) => {
   const { page, pageSize, q } = listQuerySchema.parse(req.query);
   const where = {
     deletedAt: null,
@@ -74,6 +70,16 @@ memberInfoRouter.get('/sanctions', requirePermission('memberInfo.view'), async (
       take: pageSize,
     }),
     db.sanctionCatalogEntry.count({ where }),
+  ]);
+  res.json({ items, total, page, pageSize });
+});
+// Explicit publication fields only: no internal notes, locations, relationships or attachments.
+memberInfoRouter.get('/routes', requirePermission('info-routes.view'), async (req, res) => {
+  const { page, pageSize, q } = listQuerySchema.parse(req.query);
+  const where = { deletedAt: null, status: 'AKTIV', memberPublication: 'FREIGEGEBEN', ...(q ? { memberTitle: { contains: q, mode: 'insensitive' as const } } : {}) };
+  const [items, total] = await db.$transaction([
+    db.route.findMany({ where, select: { id: true, memberTitle: true, memberDescription: true }, orderBy: [{ memberTitle: 'asc' }, { id: 'asc' }], skip: (page - 1) * pageSize, take: pageSize }),
+    db.route.count({ where }),
   ]);
   res.json({ items, total, page, pageSize });
 });

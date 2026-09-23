@@ -22,6 +22,7 @@ import {
 } from '../components/UI';
 
 export const infoSections = [
+  { key: 'routes', label: 'Routenverwaltung', description: 'Freigegebene Routeninformationen für Mitglieder.' },
   { key: 'members', label: 'Mitglieder', description: 'Unser gemeinsames Mitgliederverzeichnis.' },
   { key: 'rules', label: 'Regelwerk', description: 'Regeln und interne Vorgaben.' },
   { key: 'sanctions', label: 'Sanktionsliste', description: 'Übersicht über mögliche Sanktionen.' },
@@ -32,7 +33,7 @@ export const infoSections = [
 export function MemberInfo() {
   const { section, id } = useParams();
   const { can } = useAuth();
-  if (!can('memberInfo.view'))
+  if (!can(section ? `info-${section}.view` : 'memberInfo.view'))
     return <ErrorState message="Keine Berechtigung für diesen Bereich." />;
   if (!section)
     return (
@@ -43,7 +44,7 @@ export function MemberInfo() {
           description="Interne Informationen"
         />
         <div className="workspace-cards info-cards">
-          {infoSections.map((s, i) => (
+          {infoSections.filter((s) => can(`info-${s.key}.view`)).map((s, i) => (
             <Link className="workspace-card" key={s.key} to={`/member-info/${s.key}`}>
               <span className="eyebrow">0{i + 1}</span>
               <h2>{s.label}</h2>
@@ -56,7 +57,8 @@ export function MemberInfo() {
         </div>
       </>
     );
-  if (!infoSections.some((s) => s.key === section) || section === 'members' || (section === 'sanctions' && id))
+  if (section === 'routes' && !id) return <MemberRoutes />;
+  if (!infoSections.some((s) => s.key === section) || section === 'members' || section === 'routes' || (section === 'sanctions' && id))
     return <ErrorState message="Seite nicht gefunden." />;
   return <InfoContent key={`${section}/${id ?? ''}`} section={section} id={id} />;
 }
@@ -66,7 +68,7 @@ function InfoContent({ section, id }: { section: string; id?: string }) {
   const navigate = useNavigate();
   const resource = resourceMap[`info-${section}`];
   const catalogue = section === 'sanctions';
-  const manage = !catalogue && can('memberInfo.manage');
+  const manage = !catalogue && can(`info-${section}.manage`);
   const meta = infoSections.find((s) => s.key === section)!;
   const [page, setPage] = useState(1);
   const { data, error, loading, reload } = useQuery<PageData | RecordData>(
@@ -290,4 +292,14 @@ function InfoContent({ section, id }: { section: string; id?: string }) {
       )}
     </>
   );
+}
+
+function MemberRoutes() {
+  const [page, setPage] = useState(1);
+  const { data, loading, error, reload } = useQuery<{ items: { id: string; memberTitle: string; memberDescription: string | null }[]; total: number; pageSize: number }>(`/member-info/routes?page=${page}`);
+  return <>
+    <PageHeading title="Routenverwaltung" eyebrow="MITGLIEDERBEREICH" description="Freigegebene Informationen für Mitglieder · Nur lesen" />
+    {error ? <ErrorState message={error} retry={reload} /> : loading ? <Skeleton /> : !data?.items.length ? <Empty title="Noch keine Routeninformationen freigegeben" text="Hier erscheinen die ausdrücklich für Mitglieder freigegebenen Informationen." /> : <div className="workspace-cards info-cards">{data.items.map((route) => <article className="panel info-article" key={route.id}><h2>{route.memberTitle}</h2><p className="info-text">{route.memberDescription}</p></article>)}</div>}
+    {data && <Pagination page={page} pageSize={data.pageSize} total={data.total} onChange={setPage} />}
+  </>;
 }

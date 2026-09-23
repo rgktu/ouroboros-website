@@ -73,16 +73,25 @@ test('member detail, additional permissions, normal error state and transparent 
     .locator('.member-permission-group summary')
     .filter({ hasText: 'Routenverwaltung' })
     .click();
-  await page.getByLabel('Zusatzrecht: Routen verwalten', { exact: true }).check();
-  await page.getByRole('button', { name: 'Zusatzrechte speichern' }).click();
+  await page.getByLabel('Routen: Bearbeiten', { exact: true }).selectOption('allow');
+  await page.getByRole('button', { name: 'Berechtigungen speichern' }).click();
   await expect(
-    page.getByText('Zusatzrechte gespeichert. Der Benutzer muss sich erneut anmelden.', {
+    page.getByText('Berechtigungen gespeichert. Der Benutzer muss sich erneut anmelden.', {
       exact: true,
     }),
   ).toBeVisible();
   const state = await (await page.request.get(`/api/users/${user.id}/permissions`)).json();
   expect(state.rank).toBe(4);
   expect(state.additionalPermissions).toEqual(['routes.manage', 'routes.view']);
+  await page
+    .locator('.member-permission-group summary')
+    .filter({ hasText: 'Routenverwaltung' })
+    .click();
+  await page.getByLabel('Routen: Ansehen', { exact: true }).selectOption('deny');
+  await page.getByRole('button', { name: 'Berechtigungen speichern' }).click();
+  await expect(page.getByRole('button', { name: 'Berechtigungen speichern' })).toBeDisabled();
+  const denied = await (await page.request.get(`/api/users/${user.id}/permissions`)).json();
+  expect(denied.deniedPermissions).toContain('routes.view');
   await page.screenshot({
     path: '.runtime/screenshots/member-permissions.png',
     fullPage: true,

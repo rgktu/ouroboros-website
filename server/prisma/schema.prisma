@@ -32,6 +32,7 @@ model RolePermission {
 model UserPermission {
   userId         String     @db.Uuid
   permissionName String
+  allowed        Boolean    @default(true)
   user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   permission     Permission @relation(fields: [permissionName], references: [name], onDelete: Cascade)
 
@@ -122,6 +123,7 @@ model ContributionPayment {
   contribution   WeeklyContribution @relation(fields: [contributionId], references: [id], onDelete: Restrict)
   amount         Decimal            @db.Decimal(14, 2)
   recordedBy     String
+  note           String?
   createdAt      DateTime           @default(now())
 
   @@index([contributionId])
@@ -258,6 +260,9 @@ model Route {
   location                String?
   status                  String            @default("AKTIV")
   description             String?
+  memberPublication       String            @default("INTERN")
+  memberTitle             String?
+  memberDescription       String?
   notes                   String?
   createdAt               DateTime          @default(now())
   updatedAt               DateTime          @updatedAt

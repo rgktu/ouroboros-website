@@ -3243,3 +3243,27 @@ label {
   font-size: 10px;
   color: var(--muted);
 }
+
+.permission-grid { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(185px, 1fr) minmax(185px, 1fr); gap: 14px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.permission-choice { display: grid; gap: 5px; min-width: 0; }
+.permission-choice select { width: 100%; }
+.permission-choice small { font-size: 11px; }
+.permission-head { color: var(--gold); font-size: 12px; }
+.member-permission-group { overflow-x: auto; }
+@media (max-width: 700px) { .permission-grid { min-width: 580px; } }
+
+.week-navigation { display: flex; align-items: center; gap: 18px; }
+.week-navigation strong { min-width: 255px; text-align: center; }
+.weekly-totals { padding: 20px; margin: 0; }
+.weekly-filters { padding: 0 20px; margin-bottom: 0; }
+.weekly-table { width: 100%; border-collapse: collapse; }
+.weekly-table th, .weekly-table td { padding: 16px 18px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.weekly-table th { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+.weekly-table .text-link { background: none; border: none; padding: 0; font: inherit; }
+.table-scroll { overflow-x: auto; }
+.contribution-paid { background: rgba(114, 172, 137, .055); }
+.payment-done { display: inline-flex; align-items: center; gap: 7px; color: #85b399; }
+.payment-summary dl > div { display: flex; justify-content: space-between; gap: 20px; padding: 6px 0; }
+.payment-summary dd { margin: 0; font-weight: 600; }
+.contribution-fields { border: 0; padding: 0; margin: 20px 0; display: grid; gap: 16px; min-width: 0; }
+@media (max-width: 700px) { .week-navigation { gap: 6px; width: 100%; justify-content: space-between; } .week-navigation strong { min-width: 0; font-size: 13px; } .weekly-filters { overflow-x: auto; } .weekly-totals { padding: 12px; } }

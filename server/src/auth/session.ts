@@ -2,7 +2,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { RequestHandler, Response } from 'express';
 import { db } from '../database/client.js';
 import { env } from '../config/env.js';
-import type { SessionUser } from '../../../shared/permissions.js';
+import { resolvePermissions, type SessionUser } from '../../../shared/permissions.js';
 import { AppError } from '../utils/errors.js';
 
 declare module 'express-serve-static-core' {
@@ -43,12 +43,7 @@ export const requireSession: RequestHandler = async (req, _res, next) => {
     rank: user.rankId,
     rankName: user.rank.name,
     status: user.status,
-    permissions: Array.from(
-      new Set([
-        ...user.rank.permissions.map((p) => p.permissionName),
-        ...user.permissions.map((p) => p.permissionName),
-      ]),
-    ),
+    permissions: resolvePermissions(user.rank.permissions.map((p) => p.permissionName), user.permissions),
     mustChangePassword: user.mustChangePassword,
     lastLogin: user.lastLogin?.toISOString() ?? null,
   };

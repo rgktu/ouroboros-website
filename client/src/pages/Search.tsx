@@ -4,13 +4,16 @@ import { ArrowUpRight, Search } from 'lucide-react';
 import { resources } from '../../../shared/resources';
 import { useQuery, useDebounce } from '../hooks/useQuery';
 import { Empty, ErrorState, PageHeading, Skeleton } from '../components/UI';
+import { useAuth } from '../context/Auth';
 export function SearchPage() {
+  const { can } = useAuth();
   const [params] = useSearchParams();
   const [q, setQ] = useState(params.get('q') ?? '');
   const search = useDebounce(q);
   const { data, loading, error, reload } = useQuery<{ id: string; name: string; area: string }[]>(
-    search.trim().length >= 2 ? `/search?q=${encodeURIComponent(search)}` : null,
+    can('search.view') && search.trim().length >= 2 ? `/search?q=${encodeURIComponent(search)}` : null,
   );
+  if (!can('search.view')) return <ErrorState message="Keine Berechtigung für diesen Bereich." />;
   return (
     <>
       <PageHeading

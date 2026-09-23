@@ -16,6 +16,7 @@ import { ChatPage } from './pages/Chat';
 import { MemberInfo } from './pages/MemberInfo';
 import { MemberDirectory } from './pages/MemberDirectory';
 import { MessengerProvider } from './context/Messenger';
+import { WeeklyContributions } from './pages/WeeklyContributions';
 function Application() {
   const { user, loading } = useAuth();
   const location = useLocation();
@@ -41,6 +42,7 @@ function Application() {
           <Route path="member-info/:section?/:id?" element={<MemberInfo />} />
           <Route path="warden" element={<Dashboard area="warden" />} />
           <Route path="money" element={<Dashboard area="money" />} />
+          <Route path="contributions" element={<WeeklyContributions />} />
           <Route path="leadership" element={<Dashboard area="leadership" />} />
           <Route path="users" element={<UsersPage />} />
           <Route path="users/:id" element={<UsersPage />} />

@@ -11,8 +11,8 @@ import {
   Copy,
   Check,
 } from 'lucide-react';
-import { ranks, delegablePermissions } from '../../../shared/permissions';
-import { resourceMap } from '../../../shared/resources';
+import { ranks } from '../../../shared/permissions';
+import { MemberPermissions } from '../components/MemberPermissions';
 import { useAuth } from '../context/Auth';
 import { useToast } from '../context/Toast';
 import { useDebounce, useQuery } from '../hooks/useQuery';
@@ -234,6 +234,7 @@ export function UsersPage() {
                   <dd>{selected.note || '—'}</dd>
                 </div>
               </dl>
+              <MemberPermissions userId={selected.id} />
               {manage && (
                 <div className="account-actions">
                   <button className="button secondary" onClick={() => setEdit(true)}>
@@ -312,11 +313,6 @@ function AccountForm({
   const [note, setNote] = useState(user?.note ?? '');
   const [automatic, setAutomatic] = useState(true);
   const [password, setPassword] = useState('');
-  const [permissions, setPermissions] = useState(
-    user?.permissions
-      ?.map((p) => p.permissionName)
-      .filter((p) => delegablePermissions.includes(p)) ?? [],
-  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   async function submit(e: FormEvent) {
@@ -325,7 +321,7 @@ function AccountForm({
     setBusy(true);
     try {
       const result = user
-        ? await patch<User>(`/users/${user.id}`, { icName, rank, note, permissions })
+        ? await patch<User>(`/users/${user.id}`, { icName, rank, note })
         : await post<Credential>('/users', {
             icName,
             rank,
@@ -401,29 +397,6 @@ function AccountForm({
               persönliches Passwort festgelegt werden.
             </p>
           </>
-        )}
-        {user && rank < 8 && (
-          <details className="permission-details">
-            <summary>Zusätzliche Freigaben</summary>
-            <p className="muted">Gezielte Freigaben ergänzen die Rechte des Rangs.</p>
-            <div className="permission-grid">
-              {delegablePermissions.map((p) => (
-                <label className="checkbox" key={p}>
-                  <input
-                    type="checkbox"
-                    checked={permissions.includes(p)}
-                    onChange={(e) =>
-                      setPermissions((prev) =>
-                        e.target.checked ? [...prev, p] : prev.filter((v) => v !== p),
-                      )
-                    }
-                  />
-                  {resourceMap[p.split('.')[0]]?.label} ·{' '}
-                  {p.endsWith('.manage') ? 'Verwalten' : 'Ansehen'}
-                </label>
-              ))}
-            </div>
-          </details>
         )}
         {error && (
           <p className="form-error" role="alert">

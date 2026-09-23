@@ -35,7 +35,7 @@ usersRouter.get('/:id', requirePermission('users.view'), async (req, res) => {
   res.json(
     await db.user.findUniqueOrThrow({
       where: { id: idSchema.parse(req.params.id) },
-      select: { ...publicUser, permissions: { select: { permissionName: true } } },
+      select: { ...publicUser, permissions: { where: { allowed: true }, select: { permissionName: true } } },
     }),
   );
 });

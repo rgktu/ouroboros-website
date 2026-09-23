@@ -6,6 +6,7 @@ import { nameSchema, passwordSchema } from '../../../shared/validation.js';
 import { delegablePermissions, expandAdditionalPermissions, type SessionUser } from '../../../shared/permissions.js';
 import { audit } from './audit.js';
 import { AppError } from '../utils/errors.js';
+import { can } from '../permissions/access.js';
 
 export const publicUser = {
   id: true,
@@ -30,6 +31,7 @@ export const createAccountSchema = z
 
 export async function createAccount(actor: SessionUser, input: unknown) {
   const body = createAccountSchema.parse(input);
+  if (actor.rank < 10 || body.rank > actor.rank) throw new AppError(403, 'FORBIDDEN', 'Nur Leadership darf Konten bis zum eigenen Rang anlegen.');
   const password = body.password ?? initialPassword();
   const passwordHash = await hashPassword(password);
   const user = await db.$transaction(async (tx) => {
@@ -70,15 +72,21 @@ export async function changeAccount(actor: SessionUser, id: string, input: unkno
     })
     .strict()
     .parse(input);
+  if ((body.permissions !== undefined || body.rank !== undefined) && actor.rank < 10)
+    throw new AppError(403, 'FORBIDDEN', 'Nur Leadership darf Rechte oder Ränge verändern.');
+  if (body.rank !== undefined && body.rank > actor.rank)
+    throw new AppError(403, 'FORBIDDEN', 'Es kann höchstens der eigene Rang vergeben werden.');
   return db.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(812812)`;
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'user:' + id}))`;
     const before = await tx.user.findUniqueOrThrow({ where: { id }, select: publicUser });
     const previousPermissions = await tx.userPermission.findMany({ where: { userId: id } });
     const permissions = body.permissions === undefined ? undefined : expandAdditionalPermissions([
-      ...previousPermissions.map((p) => p.permissionName).filter((name) => !delegablePermissions.includes(name)),
+      ...previousPermissions.filter((p) => p.allowed).map((p) => p.permissionName).filter((name) => !delegablePermissions.includes(name)),
       ...body.permissions,
     ]);
+    if (permissions?.some((name) => !previousPermissions.some((p) => p.allowed && p.permissionName === name) && !can(actor, name)))
+      throw new AppError(403, 'FORBIDDEN', 'Es können nur eigene Rechte weitergegeben werden.');
     if (id === actor.id && ((body.rank !== undefined && body.rank > before.rankId) || (permissions !== undefined && JSON.stringify(permissions) !== JSON.stringify(previousPermissions.map((p) => p.permissionName).sort()))))
       throw new AppError(403, 'SELF_PERMISSION', 'Eigene Rechte oder der eigene Rang dürfen nicht selbst erhöht werden.');
     if (
@@ -98,7 +106,7 @@ export async function changeAccount(actor: SessionUser, id: string, input: unkno
       select: publicUser,
     });
     if (permissions !== undefined) {
-      await tx.userPermission.deleteMany({ where: { userId: id } });
+      await tx.userPermission.deleteMany({ where: { userId: id, allowed: true } });
       await tx.userPermission.createMany({
         data: permissions.map((permissionName) => ({ userId: id, permissionName })),
         skipDuplicates: true,
@@ -113,7 +121,7 @@ export async function changeAccount(actor: SessionUser, id: string, input: unkno
       entityType: 'users',
       entityId: id,
       description: `Zugang von ${after.icName} aktualisiert.`,
-      before: { ...before, permissions: previousPermissions.map((p) => p.permissionName) },
+      before: { ...before, permissions: previousPermissions },
       after: { ...after, permissions },
     });
     return after;
@@ -128,6 +136,7 @@ async function protectLastLeader(tx: Prisma.TransactionClient) {
     );
 }
 export async function accountAction(actor: SessionUser, id: string, action: string) {
+  if (actor.rank < 10) throw new AppError(403, 'FORBIDDEN', 'Nur Leadership darf Benutzerkonten verwalten.');
   const password = action === 'reset-password' ? initialPassword() : undefined;
   const passwordHash = password ? await hashPassword(password) : undefined;
   const user = await db.$transaction(async (tx) => {

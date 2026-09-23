@@ -6,6 +6,7 @@ import { app } from '../server/src/app.js';
 import { db } from '../server/src/database/client.js';
 import { seed } from '../server/prisma/seed.js';
 import { hashPassword } from '../server/src/auth/password.js';
+import { rankPermissions } from '../shared/permissions.js';
 
 const origin = 'http://localhost:5173';
 const password = 'Individual-Permissions-Test!';
@@ -83,7 +84,7 @@ it('adds effective operational and leadership rights while retaining rank and lo
   const result = await permissions(4, ['routes.manage', 'factions.view', 'memberInfo.manage']);
   expect(result.status, JSON.stringify(result.body)).toBe(200);
   expect(result.body.rank).toBe(4);
-  expect(result.body.rankPermissions).toEqual(['memberInfo.view']);
+  expect(result.body.rankPermissions).toEqual(expect.arrayContaining(rankPermissions(4)));
   expect(result.body.additionalPermissions).toEqual(
     expect.arrayContaining(['routes.view', 'routes.manage', 'factions.view', 'memberInfo.manage']),
   );
@@ -104,17 +105,20 @@ it('adds effective operational and leadership rights while retaining rank and lo
   const event = await db.auditLog.findFirstOrThrow({
     where: { entityId: people[4].id, action: 'PERMISSIONS_CHANGE' },
   });
-  expect(event.beforeData).toEqual({ permissions: [] });
-  expect(event.afterData).toEqual({ permissions: result.body.additionalPermissions });
+  expect(event.beforeData).toEqual({ permissions: [], deniedPermissions: [] });
+  expect(event.afterData).toEqual({
+    permissions: result.body.additionalPermissions,
+    deniedPermissions: [],
+  });
   expect((await db.member.findUniqueOrThrow({ where: { id: people[4].memberId } })).rank).toBe(4);
 });
 it('removes only individual rights and preserves all rank rights', async () => {
   expect((await permissions(4, [])).status).toBe(200);
   await login(4);
   expect((await people[4].agent.get('/api/routes')).status).toBe(403);
-  expect((await people[4].agent.get('/api/auth/me')).body.user.permissions).toEqual([
-    'memberInfo.view',
-  ]);
+  expect((await people[4].agent.get('/api/auth/me')).body.user.permissions).toEqual(
+    [...rankPermissions(4)].sort(),
+  );
   expect((await permissions(8, ['factions.view'])).status).toBe(200);
   expect((await permissions(8, [])).status).toBe(200);
   await login(8);
@@ -148,4 +152,156 @@ it('reports missing accounts and rejects deactivated administrators', async () =
   expect((await people[12].agent.get(`/api/users/${randomUUID()}/permissions`)).status).toBe(404);
   await db.user.update({ where: { id: people[10].id }, data: { status: 'INAKTIV' } });
   expect((await permissions(4, [], 10)).status).toBe(401);
+});
+
+it('denials override rank and grants and block list, detail, writes, options and attachments', async () => {
+  const route = await db.route.create({ data: { name: 'Protected route' } });
+  const changed = await patch(12, `users/${people[8].id}/permissions`, {
+    permissions: ['routes.manage'],
+    deniedPermissions: ['routes.view', 'info-rules.view', 'warden.view'],
+  });
+  expect(changed.status).toBe(200);
+  await login(8);
+  for (const path of [
+    'routes',
+    `routes/${route.id}`,
+    `routes/${route.id}/history`,
+    'options/routes',
+    'info-rules',
+    'dashboard?area=warden',
+    `attachments?entityType=routes&entityId=${route.id}`,
+  ])
+    expect((await people[8].agent.get(`/api/${path}`)).status, path).toBe(403);
+  for (const method of ['post', 'patch', 'delete'] as const) {
+    const path = method === 'post' ? '/api/routes' : `/api/routes/${route.id}`;
+    expect(
+      (
+        await people[8].agent[method](path)
+          .set('Origin', origin)
+          .set('X-CSRF-Token', people[8].csrf)
+          .send({ name: 'Forbidden' })
+      ).status,
+    ).toBe(403);
+  }
+  expect((await people[8].agent.get('/api/info-vehicles')).status).toBe(200);
+  expect((await people[8].agent.get('/api/member-info/routes')).status).toBe(200);
+  // The legacy account editor must neither erase a denial nor reinterpret it as a grant.
+  expect(
+    (await patch(12, `users/${people[8].id}`, { permissions: ['routes.manage'] })).status,
+  ).toBe(200);
+  await login(8);
+  expect((await people[8].agent.get('/api/routes')).status).toBe(403);
+  const event = await db.auditLog.findFirstOrThrow({
+    where: { entityId: people[8].id, action: 'PERMISSIONS_CHANGE' },
+    orderBy: { createdAt: 'desc' },
+  });
+  expect(event.afterData).toMatchObject({
+    deniedPermissions: expect.arrayContaining(['routes.view']),
+  });
+  expect(
+    (
+      await patch(12, `users/${people[8].id}/permissions`, {
+        permissions: [],
+        deniedPermissions: [],
+      })
+    ).status,
+  ).toBe(200);
+  await login(8);
+  expect((await people[8].agent.get('/api/routes')).status).toBe(200);
+});
+
+it('does not let a restricted leader restore denied rights they do not possess', async () => {
+  await db.user.update({ where: { id: people[10].id }, data: { status: 'AKTIV' } });
+  await patch(12, `users/${people[10].id}/permissions`, {
+    permissions: [],
+    deniedPermissions: ['routes.view'],
+  });
+  await patch(12, `users/${people[8].id}/permissions`, {
+    permissions: [],
+    deniedPermissions: ['routes.view'],
+  });
+  await login(10);
+  expect(
+    (
+      await patch(10, `users/${people[8].id}/permissions`, {
+        permissions: [],
+        deniedPermissions: [],
+      })
+    ).status,
+  ).toBe(403);
+  expect(
+    (
+      await patch(10, `users/${people[10].id}/permissions`, {
+        permissions: [],
+        deniedPermissions: [],
+      })
+    ).status,
+  ).toBe(403);
+  await patch(12, `users/${people[10].id}/permissions`, {
+    permissions: [],
+    deniedPermissions: ['users.manage'],
+  });
+  await login(10);
+  expect((await patch(10, `users/${people[8].id}`, { rank: 10 })).status).toBe(403);
+  expect(
+    (
+      await patch(10, `users/${people[8].id}/permissions`, {
+        permissions: [],
+        deniedPermissions: [],
+      })
+    ).status,
+  ).toBe(403);
+});
+
+it('exposes only explicitly published member route fields and keeps administrative routes private', async () => {
+  await permissions(4, []);
+  await login(4);
+  await db.route.create({
+    data: { name: 'Secret internal route', description: 'Sensitive internal information' },
+  });
+  const published = await db.route.create({
+    data: {
+      name: 'Internal name',
+      location: 'Internal location',
+      notes: 'Secret agreement',
+      description: 'Secret description',
+      memberPublication: 'FREIGEGEBEN',
+      memberTitle: 'Freigegebene Route',
+      memberDescription: 'Treffpunkt für Mitglieder',
+    },
+  });
+  await db.route.create({
+    data: {
+      name: 'Inactive route',
+      status: 'INAKTIV',
+      memberPublication: 'FREIGEGEBEN',
+      memberTitle: 'Inactive',
+    },
+  });
+  const result = await people[4].agent.get('/api/member-info/routes');
+  expect(result.status).toBe(200);
+  expect(result.body.items).toEqual([
+    {
+      id: published.id,
+      memberTitle: 'Freigegebene Route',
+      memberDescription: 'Treffpunkt für Mitglieder',
+    },
+  ]);
+  expect((await people[4].agent.get(`/api/routes/${published.id}`)).status).toBe(403);
+  expect(
+    (
+      await people[4].agent
+        .post('/api/member-info/routes')
+        .set('Origin', origin)
+        .set('X-CSRF-Token', people[4].csrf)
+        .send({ name: 'No' })
+    ).status,
+  ).toBe(404);
+  await patch(12, `users/${people[4].id}/permissions`, {
+    permissions: [],
+    deniedPermissions: ['info-routes.view', 'info-members.view', 'info-sanctions.view'],
+  });
+  await login(4);
+  for (const path of ['routes', 'members', 'sanctions'])
+    expect((await people[4].agent.get(`/api/member-info/${path}`)).status).toBe(403);
 });
