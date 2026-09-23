@@ -1,0 +1,131 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { MessageSquare, Search } from 'lucide-react';
+import { useDebounce, useQuery } from '../hooks/useQuery';
+import { post, queryString } from '../services/api';
+import { useToast } from '../context/Toast';
+import { useMessenger } from '../context/Messenger';
+import {
+  Badge,
+  Empty,
+  ErrorState,
+  PageHeading,
+  Pagination,
+  Skeleton,
+  dateOnly,
+} from '../components/UI';
+interface DirectoryMember {
+  id: string;
+  name: string;
+  rank: number;
+  rankName: string;
+  status: string;
+  joinedAt: string | null;
+  canMessage: boolean;
+  accessLabel: string;
+}
+export function MemberDirectory() {
+  const [q, setQ] = useState('');
+  const search = useDebounce(q);
+  const [page, setPage] = useState(1);
+  const [busy, setBusy] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const notify = useToast();
+  const messenger = useMessenger();
+  const { data, loading, error, reload } = useQuery<{ items: DirectoryMember[]; total: number }>(
+    `/member-info/members?${queryString({ page, q: search })}`,
+  );
+  async function message(id: string) {
+    if (busy) return;
+    setBusy(id);
+    try {
+      const chat = await post<{ id: string }>('/chats/direct', { memberId: id });
+      await messenger.refresh();
+      navigate(`/messages/${chat.id}`);
+    } catch (e) {
+      notify((e as Error).message, true);
+    } finally {
+      setBusy(null);
+    }
+  }
+  return (
+    <>
+      <PageHeading
+        title="Mitglieder"
+        eyebrow="MITGLIEDERBEREICH"
+        description="Das gemeinsame Mitgliederverzeichnis."
+      />
+      <section className="list-section">
+        <div className="list-toolbar">
+          <div className="search-input">
+            <Search size={17} />
+            <input
+              aria-label="Mitglieder durchsuchen"
+              placeholder="IC-Name suchen …"
+              value={q}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setPage(1);
+              }}
+            />
+          </div>
+        </div>
+        {error ? (
+          <ErrorState message={error} retry={reload} />
+        ) : loading ? (
+          <Skeleton />
+        ) : !data?.items.length ? (
+          <Empty
+            title="Noch keine Mitglieder"
+            text="Hier erscheinen die eingetragenen Mitglieder."
+          />
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>IC-Name</th>
+                  <th>Rang</th>
+                  <th>Status</th>
+                  <th>Eintritt</th>
+                  <th>Nachricht</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.items.map((member) => (
+                  <tr key={member.id}>
+                    <td>
+                      <strong>{member.name}</strong>
+                    </td>
+                    <td>
+                      {member.rank} · {member.rankName}
+                    </td>
+                    <td>
+                      <Badge value={member.status} />
+                    </td>
+                    <td>{member.joinedAt ? dateOnly(member.joinedAt) : '—'}</td>
+                    <td>
+                      {member.canMessage ? (
+                        <button
+                          className="button secondary"
+                          disabled={busy !== null}
+                          onClick={() => void message(member.id)}
+                        >
+                          <MessageSquare size={16} />
+                          {busy === member.id ? 'Wird geöffnet …' : 'Nachricht senden'}
+                        </button>
+                      ) : (
+                        <span className="muted">{member.accessLabel}</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <Pagination page={page} pageSize={20} total={data?.total ?? 0} onChange={setPage} />
+      </section>
+    </>
+  );
+}

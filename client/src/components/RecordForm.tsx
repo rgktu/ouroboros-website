@@ -7,7 +7,7 @@ import { ranks } from '../../../shared/permissions';
 import { useQuery, useDebounce } from '../hooks/useQuery';
 import { useAuth } from '../context/Auth';
 import { useToast } from '../context/Toast';
-import { api, ApiError, post, patch } from '../services/api';
+import { api, ApiError, post, patch, queryString } from '../services/api';
 import { Modal, Spinner } from './UI';
 import { RouteForm } from './RouteForm';
 import { wardenFormLayouts } from './wardenFormLayout';
@@ -41,7 +41,7 @@ export function ReferenceInput({
   const search = useDebounce(q);
   const id = useId();
   const { data, loading, error } = useQuery<Option[]>(
-    `/options/${field.ref}?q=${encodeURIComponent(search)}&page=${page}`,
+    `/options/${field.ref}?${queryString({ q: search, page })}`,
   );
   return (
     <div className="reference-picker">

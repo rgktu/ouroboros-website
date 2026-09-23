@@ -86,7 +86,7 @@ attachmentsRouter.get('/:id/file', async (req, res) => {
   const attachment = await db.attachment.findFirst({
     where: { id: idSchema.parse(req.params.id), deletedAt: null },
   });
-  if (!attachment) throw new AppError(404, 'NOT_FOUND', 'Datei nicht gefunden.');
+  if (!attachment || !resourceMap[attachment.entityType]?.images) throw new AppError(404, 'NOT_FOUND', 'Datei nicht gefunden.');
   demand(req.user!, `${attachment.entityType}.view`);
   await findRecord(resourceMap[attachment.entityType], attachment.entityId);
   const file = await storage.get(attachment.filename);
@@ -101,7 +101,7 @@ attachmentsRouter.get('/:id/file', async (req, res) => {
 attachmentsRouter.delete('/:id', async (req, res) => {
   const id = idSchema.parse(req.params.id);
   const attachment = await db.attachment.findFirst({ where: { id, deletedAt: null } });
-  if (!attachment) throw new AppError(404, 'NOT_FOUND', 'Datei nicht gefunden.');
+  if (!attachment || !resourceMap[attachment.entityType]?.images) throw new AppError(404, 'NOT_FOUND', 'Datei nicht gefunden.');
   demand(req.user!, `${attachment.entityType}.manage`);
   await findRecord(resourceMap[attachment.entityType], attachment.entityId);
   await db.$transaction(async (tx) => {

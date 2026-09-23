@@ -341,8 +341,6 @@ function relatedResources(key: string, id: string) {
       ['civilians', 'routeId'],
       ['agreements', 'routeId'],
       ['contacts', 'routeId'],
-      ['route-rules', 'routeId'],
-      ['clothing', 'routeId'],
       ['warden-tasks', 'routeId'],
     ],
     factions: [

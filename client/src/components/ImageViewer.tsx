@@ -5,10 +5,12 @@ export function ImageViewer({
   images,
   initial,
   onClose,
+  imageUrl = (image: Attachment) => `/api/attachments/${image.id}/file`,
 }: {
   images: Attachment[];
   initial: number;
   onClose: () => void;
+  imageUrl?: (image: Attachment) => string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -135,7 +137,7 @@ export function ImageViewer({
       >
         <img
           draggable={false}
-          src={`/api/attachments/${images[index].id}/file`}
+          src={imageUrl(images[index])}
           alt={images[index].originalName}
           style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}
         />

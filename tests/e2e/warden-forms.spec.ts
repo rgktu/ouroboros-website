@@ -44,8 +44,6 @@ test.beforeAll(async () => {
           'civilians',
           'contacts',
           'agreements',
-          'route-rules',
-          'clothing',
         ].map((key) => ({ userId: user.id, permissionName: key + '.view' })),
       });
   }
@@ -94,20 +92,6 @@ const cases = [
     title: 'Abmachung eintragen',
     nameLabel: 'Mit wem?',
     fields: { 'Ihr bekommt': '20%', 'Ihr gebt': 'Routenzugang', Notiz: 'Neue Vereinbarung' },
-  },
-  {
-    key: 'route-rules',
-    title: 'Routenordnung',
-    nameLabel: 'Titel',
-    fields: { 'Regel / Beschreibung': 'Schwarze Kleidung, keine Masken für Zivilisten.' },
-    images: 'Bilder / Kleidungsbeispiele',
-  },
-  {
-    key: 'clothing',
-    title: 'Kleidung eintragen',
-    nameLabel: 'Titel',
-    fields: { 'Regel / Beschreibung': 'Kleidung für die Zivilisten auf dieser Route.' },
-    images: 'Bilder / Kleidungsbeispiele',
   },
 ];
 for (const entry of cases) {
@@ -255,12 +239,12 @@ test('preserves legacy extra fields and retries partial civilian uploads without
   expect(count).toBe(3);
 });
 
-test('route-rule pictures remain readable but protected from writes; forms fit a phone', async ({
+test('civilian pictures remain readable but protected from writes; forms fit a phone', async ({
   page,
   browser,
 }) => {
   await login(page, 'Forms Reader');
-  await page.goto(`/route-rules/${ids['route-rules']}`);
+  await page.goto(`/civilians/${ids['civilians']}`);
   await expect(page.getByRole('button', { name: 'Bearbeiten', exact: true })).toHaveCount(0);
   await page.getByRole('tab', { name: 'Bilder & Dokumente' }).click();
   await expect(page.getByRole('button', { name: 'beispiel-1.png vergrößern' })).toBeVisible();
@@ -269,11 +253,11 @@ test('route-rule pictures remain readable but protected from writes; forms fit a
   const headers = { Origin: 'http://localhost:3101', 'X-CSRF-Token': me.csrfToken };
   expect(
     (
-      await page.request.post(`/api/attachments/route-rules/${ids['route-rules']}`, { headers })
+      await page.request.post(`/api/attachments/civilians/${ids['civilians']}`, { headers })
     ).status(),
   ).toBe(403);
   const files = await (
-    await page.request.get(`/api/attachments?entityType=route-rules&entityId=${ids['route-rules']}`)
+    await page.request.get(`/api/attachments?entityType=civilians&entityId=${ids['civilians']}`)
   ).json();
   expect((await page.request.delete(`/api/attachments/${files[0].id}`, { headers })).status()).toBe(
     403,

@@ -68,7 +68,10 @@ function fieldSchema(field: Field): z.ZodTypeAny {
   }
   if (field.default !== undefined) schema = schema.default(field.default);
   else if (!field.required)
-    schema = z.preprocess((v) => (v === '' ? null : v), schema.nullable().optional());
+    schema = z.preprocess(
+      (v) => (v === '' || (field.kind === 'reference' && typeof v === 'string' && !v.trim()) ? null : v),
+      schema.nullable().optional(),
+    );
   return schema;
 }
 

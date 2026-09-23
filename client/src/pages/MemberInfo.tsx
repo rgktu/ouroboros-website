@@ -22,6 +22,7 @@ import {
 } from '../components/UI';
 
 export const infoSections = [
+  { key: 'members', label: 'Mitglieder', description: 'Unser gemeinsames Mitgliederverzeichnis.' },
   { key: 'rules', label: 'Regelwerk', description: 'Regeln und interne Vorgaben.' },
   { key: 'sanctions', label: 'Sanktionsliste', description: 'Übersicht über mögliche Sanktionen.' },
   { key: 'vehicles', label: 'Fahrzeuge', description: 'Unsere Fahrzeuge und deren Informationen.' },
@@ -55,7 +56,7 @@ export function MemberInfo() {
         </div>
       </>
     );
-  if (!infoSections.some((s) => s.key === section) || (section === 'sanctions' && id))
+  if (!infoSections.some((s) => s.key === section) || section === 'members' || (section === 'sanctions' && id))
     return <ErrorState message="Seite nicht gefunden." />;
   return <InfoContent key={`${section}/${id ?? ''}`} section={section} id={id} />;
 }

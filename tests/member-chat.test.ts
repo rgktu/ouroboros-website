@@ -58,9 +58,9 @@ beforeAll(async () => {
 });
 afterAll(() => db.$disconnect());
 
-it('initializes exactly five fixed chats idempotently; protects anonymous requests', async () => {
+it('initializes exactly three fixed chats idempotently; protects anonymous requests', async () => {
   await seed();
-  expect(await db.chatChannel.count()).toBe(5);
+  expect(await db.chatChannel.count()).toBe(3);
   expect((await request(app).get('/api/chats')).status).toBe(401);
   expect((await request(app).get('/api/member-info/sanctions')).status).toBe(401);
 });
@@ -69,7 +69,7 @@ for (let rank = 1; rank <= 12; rank++) {
     const channels = await actors[rank].agent.get('/api/chats');
     const expected = [
       'GENERAL',
-      ...(rank >= 8 ? ['MANAGEMENT', 'ROUTES', 'SANCTIONS'] : []),
+      ...(rank >= 8 ? ['MANAGEMENT'] : []),
       ...(rank >= 10 ? ['LEADERSHIP'] : []),
     ];
     expect(channels.body.map((c: { key: string }) => c.key).sort()).toEqual(expected.sort());
@@ -99,13 +99,16 @@ for (let rank = 1; rank <= 12; rank++) {
     }
   });
 }
-it('reuses explicit routes permission without granting management or leadership chats', async () => {
+it('does not revive retired channels through explicit route permissions', async () => {
+  for (const key of ['ROUTES', 'SANCTIONS']) await db.chatChannel.create({ data: { key, name: key, description: 'Archived' } });
   await db.userPermission.create({ data: { userId: actors[3].id, permissionName: 'routes.view' } });
   const chats = await actors[3].agent.get('/api/chats');
-  expect(chats.body.map((c: { key: string }) => c.key)).toEqual(['GENERAL', 'ROUTES']);
+  expect(chats.body.map((c: { key: string }) => c.key)).toEqual(['GENERAL']);
   expect(
     (await write(3, 'post', 'chats/routes/messages', { content: 'Routenfreigabe' })).status,
-  ).toBe(201);
+  ).toBe(403);
+  expect((await actors[12].agent.get('/api/chats/routes/messages')).status).toBe(403);
+  expect((await actors[12].agent.get('/api/chats/sanctions/messages')).status).toBe(403);
   expect((await write(3, 'post', 'info-rules', samples['info-rules'])).status).toBe(403);
   await db.userPermission.deleteMany({ where: { userId: actors[3].id } });
 });

@@ -14,6 +14,8 @@ import { SearchPage } from './pages/Search';
 import { Skeleton } from './components/UI';
 import { ChatPage } from './pages/Chat';
 import { MemberInfo } from './pages/MemberInfo';
+import { MemberDirectory } from './pages/MemberDirectory';
+import { MessengerProvider } from './context/Messenger';
 function Application() {
   const { user, loading } = useAuth();
   const location = useLocation();
@@ -27,7 +29,7 @@ function Application() {
   if (!user) return <Login />;
   if (user.mustChangePassword) return <Account forced />;
   return (
-    <>
+    <MessengerProvider>
       <a className="skip-link" href="#main-content">
         Zum Inhalt springen
       </a>
@@ -35,6 +37,7 @@ function Application() {
         <Route element={<Layout />}>
           <Route index element={<Dashboard />} />
           <Route path="messages/:channel?" element={<ChatPage />} />
+          <Route path="member-info/members" element={<MemberDirectory />} />
           <Route path="member-info/:section?/:id?" element={<MemberInfo />} />
           <Route path="warden" element={<Dashboard area="warden" />} />
           <Route path="money" element={<Dashboard area="money" />} />
@@ -50,7 +53,7 @@ function Application() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
-    </>
+    </MessengerProvider>
   );
 }
 export default function App() {

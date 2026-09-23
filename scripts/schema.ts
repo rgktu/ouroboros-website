@@ -1,5 +1,6 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
-import { resources } from '../shared/resources.js';
+import { resources as activeResources, retiredResources } from '../shared/resources.js';
+const resources = [...activeResources, ...retiredResources];
 
 // Generates explicit, reviewable Prisma models from the shared field catalogue.
 const inverses: Record<string, string[]> = { User: [] };
@@ -115,6 +116,8 @@ model User {
   permissions UserPermission[]
   auditLogs AuditLog[]
   chatMessages ChatMessage[]
+  chatParticipants ChatParticipant[]
+  messageSound Boolean @default(true)
 ${inverses.User.join('\n')}
   @@index([status, rankId])
 }
@@ -186,23 +189,55 @@ model ContributionPayment {
   @@index([createdAt])
 }
 model ChatChannel {
-  id String @id @default(uuid()) @db.Uuid
-  key String @unique
-  name String
+  id          String        @id @default(uuid()) @db.Uuid
+  key         String        @unique
+  name        String
   description String
-  createdAt DateTime @default(now())
-  messages ChatMessage[]
+  createdAt   DateTime      @default(now())
+  messages    ChatMessage[]
+  kind        String        @default("GROUP")
+  pairKey     String?       @unique
+  participants ChatParticipant[]
 }
+
 model ChatMessage {
-  id String @id @default(uuid()) @db.Uuid
-  channelId String @db.Uuid
-  channel ChatChannel @relation(fields: [channelId], references: [id], onDelete: Restrict)
-  authorId String @db.Uuid
-  author User @relation(fields: [authorId], references: [id], onDelete: Restrict)
-  content String @db.VarChar(4000)
-  createdAt DateTime @default(now())
+  id        String      @id @default(uuid()) @db.Uuid
+  channelId String      @db.Uuid
+  channel   ChatChannel @relation(fields: [channelId], references: [id], onDelete: Restrict)
+  authorId  String      @db.Uuid
+  author    User        @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  content   String      @db.VarChar(4000)
+  pinned    Boolean     @default(false)
+  createdAt DateTime    @default(now())
+  sequence  Int         @unique @default(autoincrement())
+  attachment ChatAttachment?
+
   @@index([channelId, createdAt, id])
+  @@index([channelId, sequence])
 }
+
+model ChatParticipant {
+  channelId String @db.Uuid
+  userId String @db.Uuid
+  channel ChatChannel @relation(fields: [channelId], references: [id], onDelete: Restrict)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  lastReadSequence Int @default(0)
+  @@id([channelId, userId])
+  @@index([userId])
+}
+
+model ChatAttachment {
+  id String @id @default(uuid()) @db.Uuid
+  messageId String @unique @db.Uuid
+  message ChatMessage @relation(fields: [messageId], references: [id], onDelete: Restrict)
+  filename String @unique
+  originalName String
+  mimeType String
+  kind String
+  size Int
+  createdAt DateTime @default(now())
+}
+
 `;
 mkdirSync('server/prisma', { recursive: true });
 writeFileSync(

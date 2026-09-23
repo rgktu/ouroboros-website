@@ -18,8 +18,6 @@ export const operationalAreas = [
   'families',
   'civilians',
   'contacts',
-  'route-rules',
-  'clothing',
   'agreements',
   'warden-tasks',
   'sanctions',

@@ -56,6 +56,8 @@ model User {
   permissions        UserPermission[]
   auditLogs          AuditLog[]
   chatMessages       ChatMessage[]
+  chatParticipants   ChatParticipant[]
+  messageSound       Boolean          @default(true)
   Member_userId      Member?          @relation("Member_userId")
 
   @@index([status, rankId])
@@ -133,6 +135,9 @@ model ChatChannel {
   description String
   createdAt   DateTime      @default(now())
   messages    ChatMessage[]
+  kind        String        @default("GROUP")
+  pairKey     String?       @unique
+  participants ChatParticipant[]
 }
 
 model ChatMessage {
@@ -144,8 +149,33 @@ model ChatMessage {
   content   String      @db.VarChar(4000)
   pinned    Boolean     @default(false)
   createdAt DateTime    @default(now())
+  sequence  Int         @unique @default(autoincrement())
+  attachment ChatAttachment?
 
   @@index([channelId, createdAt, id])
+  @@index([channelId, sequence])
+}
+
+model ChatParticipant {
+  channelId String @db.Uuid
+  userId String @db.Uuid
+  channel ChatChannel @relation(fields: [channelId], references: [id], onDelete: Restrict)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  lastReadSequence Int @default(0)
+  @@id([channelId, userId])
+  @@index([userId])
+}
+
+model ChatAttachment {
+  id String @id @default(uuid()) @db.Uuid
+  messageId String @unique @db.Uuid
+  message ChatMessage @relation(fields: [messageId], references: [id], onDelete: Restrict)
+  filename String @unique
+  originalName String
+  mimeType String
+  kind String
+  size Int
+  createdAt DateTime @default(now())
 }
 
 model MemberRule {

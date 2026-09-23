@@ -4,7 +4,7 @@ Internes Verwaltungssystem für eine fiktive Organisation in Los Santos. React, 
 
 ## Enthaltene Bereiche
 
-- **Warden:** Routenakten, Familien, Zivilisten, Kontakte, Routenordnung, Kleidung, Abmachungen und Aufgaben.
+- **Warden:** Routenakten, Familien, Zivilisten, Kontakte, Abmachungen und Aufgaben.
 - **Money Taker:** Wochenabgaben mit Teilzahlungen, Wochenübernahme, Sanktionen, frei pflegbarer Sanktionskatalog und Aufgaben.
 - **Leadership:** Mitglieder, erweiterbare Fraktionsakten, Kontakte, Geschäfte, Beziehungen, Routenverknüpfungen, Beschlüsse, Besprechungen, Hinweise und Zugangsverwaltung.
 - **System:** geschützte Bilder und PDF-Dokumente, Bildbetrachter mit Vollbild/5× Zoom/Pan, Suche, Filter, Pagination, unveränderlicher Verlauf, persönliche Passwörter und Einstellungen.
@@ -160,13 +160,15 @@ Unter **Routen → + Route** lassen sich Routenname, optionaler Standort, mehrer
 
 Migration `202609220004_optional_route_location` macht ausschließlich den Standort einer Route optional und erhält vorhandene Werte. Die gezielte Browserprüfung `npx playwright test tests/e2e/route-form.spec.ts` deckt diesen Ablauf einschließlich Mehrfachbildern, Bearbeiten, Leserechten, Archivieren und Upload-Wiederholung ab.
 
-Familien, Zivilisten, Kontakte, Abmachungen, Routenordnung und Kleidung verwenden ebenfalls kompakte Formulare. Routenzuordnung und freie Vereinbarungen stehen direkt im Formular; zusätzliche bestehende Angaben bleiben unter **Weitere Angaben** erhalten. „Sie geben euch / Ihr bekommt“ nutzt `ourShare`, die Gegenleistung `theirShare`; „Abgabe / Vereinbarung“ bei Zivilisten nutzt das bestehende Textfeld `agreement`. Numerische Beträge bleiben davon getrennt. Bei einer neuen Abmachung dient die Gegenpartei als Titel, sofern kein eigener Titel angegeben wird. Zivilistenbilder und Kleidungsbeispiele können vor dem ersten Speichern ausgewählt werden. Auch die Routenordnung nutzt nun den vorhandenen geschützten Upload und Bildbetrachter. Es wurden dafür keine neuen Tabellen oder Ersatzdatenfelder angelegt. Gezielte Tests: `npx playwright test tests/e2e/warden-forms.spec.ts`.
+Familien, Zivilisten, Kontakte und Abmachungen verwenden ebenfalls kompakte Formulare. Routenzuordnung und freie Vereinbarungen stehen direkt im Formular; zusätzliche bestehende Angaben bleiben unter **Weitere Angaben** erhalten. „Sie geben euch / Ihr bekommt“ nutzt `ourShare`, die Gegenleistung `theirShare`; „Abgabe / Vereinbarung“ bei Zivilisten nutzt das bestehende Textfeld `agreement`. Numerische Beträge bleiben davon getrennt. Bei einer neuen Abmachung dient die Gegenpartei als Titel, sofern kein eigener Titel angegeben wird. Zivilistenbilder können vor dem ersten Speichern ausgewählt werden. Routenordnung und Kleidung werden nicht mehr als Bereiche angeboten; bestehende Daten bleiben erhalten. Gezielte Tests: `npx playwright test tests/e2e/warden-forms.spec.ts`.
+
+Der gemeinsame Mitgliederbereich enthält ein öffentliches internes Mitgliederverzeichnis. Der Messenger unterstützt Allgemein, Verwaltung, Leadership und private Direktnachrichten mit Text, Bildern, Audio und persistentem Lesestand. Berechtigungen, Migrationen und Deployment sind in [docs/messenger.md](docs/messenger.md) beschrieben. Für Chat-Dateien gilt ein eigenes Limit von 4 MiB.
 
 Erlaubt sind JPEG, PNG, WEBP und PDF, höchstens 10 MB pro Datei. Der Server prüft MIME-Type und Magic Bytes. Bilder werden unter zufälligen Dateinamen neu als WEBP kodiert; Metadaten werden entfernt. Es gibt keine öffentlich zugängliche Upload-Route. Jeder Abruf prüft die Anmeldung und die Berechtigung der zugehörigen Akte. PDFs werden als Download ausgeliefert. Auch das Entfernen einer einzelnen Datei wird protokolliert.
 
 Der Viewer unterstützt Mausrad-Zoom, Schaltflächen bis 500 %, Verschieben per Ziehen, Rücksetzen, Bildwechsel, Vollbild und Escape. Der Dateispeicher ist hinter `FileStorage` gekapselt, um später S3-kompatiblen Speicher anzubinden. Upload-Verzeichnis und Datenbank gemeinsam sichern.
 
-`client/src/assets/logo.svg` ist ein austauschbares, vorläufiges Ouroboros-Zeichen. Das originale Logo wurde noch nicht bereitgestellt. Eine SVG-Datei an derselben Stelle ersetzt es in Login und Sidebar. Bei einem anderen Format die beiden Logo-Imports entsprechend ändern. Schriftarten werden lokal mitgeliefert; es gibt keine externen Schriftanfragen.
+`client/src/assets/logo.png` enthält das originale Ouroboros-Logo für Login, Sidebar und Browser-Symbol. Schriftarten werden lokal mitgeliefert; es gibt keine externen Schriftanfragen.
 
 ## Backups und Wiederherstellung
 

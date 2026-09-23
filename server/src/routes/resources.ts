@@ -25,7 +25,11 @@ export const resourcesRouter = Router();
 resourcesRouter.use('/factions/:id/logo', factionLogosRouter);
 resourcesRouter.get('/options/:target', async (req, res) => {
   const { q, page } = z
-    .object({ q: z.string().max(100).default(''), page: z.coerce.number().int().min(1).default(1) })
+    .object({
+      path: z.literal(`options/${req.params.target}`).optional(),
+      q: z.string().max(100).default(''),
+      page: z.coerce.number().int().min(1).default(1),
+    })
     .strict()
     .parse(req.query);
   res.json(await options(String(req.params.target), q, req.user!, page));

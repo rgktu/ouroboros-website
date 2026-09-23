@@ -76,7 +76,7 @@ const tasks = [
   note,
 ];
 
-export const resources: Resource[] = [
+const resourceDefinitions: Resource[] = [
   {
     key: 'info-rules',
     model: 'MemberRule',
@@ -475,6 +475,9 @@ export const resources: Resource[] = [
     ],
   },
 ];
+// Retain legacy model definitions for schema tooling; they are no longer application resources.
+export const retiredResources = resourceDefinitions.filter((r) => ['route-rules', 'clothing'].includes(r.key));
+export const resources = resourceDefinitions.filter((r) => !retiredResources.includes(r));
 export const resourceMap = Object.fromEntries(resources.map((r) => [r.key, r])) as Record<
   string,
   Resource

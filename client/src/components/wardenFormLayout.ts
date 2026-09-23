@@ -12,10 +12,6 @@ const contact = {
   placeholder: 'z. B. Telefonnummer / Funkkennung',
 };
 const notes = { label: 'Notiz', placeholder: 'Optional …' };
-const clothingImages = {
-  label: 'Bilder / Kleidungsbeispiele',
-  hint: 'Mehrere Bilder möglich. Beispiele für die Personen auf dieser Route.',
-};
 export const wardenFormLayouts: Record<string, Layout> = {
   'info-vehicles': {
     title: 'Fahrzeug hinzufügen',
@@ -117,29 +113,5 @@ export const wardenFormLayouts: Record<string, Layout> = {
       notes,
       name: { required: false, placeholder: 'Optionaler eigener Titel' },
     },
-  },
-  'route-rules': {
-    title: 'Routenordnung',
-    fields: ['name', 'routeId', 'description'],
-    overrides: {
-      name: { placeholder: 'z. B. Kleidung / Regeln' },
-      description: {
-        label: 'Regel / Beschreibung',
-        placeholder: 'z. B. Schwarze Kleidung, keine Masken …',
-      },
-    },
-    images: clothingImages,
-  },
-  clothing: {
-    title: 'Kleidung eintragen',
-    fields: ['name', 'routeId', 'description'],
-    overrides: {
-      name: { placeholder: 'z. B. Kleidung für Zivilisten' },
-      description: {
-        label: 'Regel / Beschreibung',
-        placeholder: 'z. B. Schwarze Kleidung, keine Masken …',
-      },
-    },
-    images: clothingImages,
   },
 };

@@ -23,8 +23,10 @@ import { useToast } from '../context/Toast';
 import logo from '../assets/logo.png';
 import { chatChannels, canChat } from '../../../shared/chats';
 import { infoSections } from '../pages/MemberInfo';
+import { useMessenger } from '../context/Messenger';
 
 export function Layout() {
+  const messenger = useMessenger();
   const { user, can, logout } = useAuth();
   const notify = useToast();
   const navigate = useNavigate();
@@ -109,6 +111,7 @@ export function Layout() {
               >
                 <group.icon size={19} />
                 <span>{group.title}</span>
+                {group.key === 'messages' && Boolean(messenger.inbox?.unread) && <span className="unread-badge" aria-label={`${messenger.inbox!.unread} ungelesene Nachrichten`}>{messenger.inbox!.unread}</span>}
                 <ChevronDown size={14} className={expanded === group.key ? 'rotated' : ''} />
               </button>
               {expanded === group.key && (

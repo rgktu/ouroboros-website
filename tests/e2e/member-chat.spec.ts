@@ -98,8 +98,8 @@ test('chat navigation, send, polling, history, persistence and rank restrictions
   browser,
 }) => {
   await login(page, 'Browser Member');
-  await page.getByRole('button', { name: 'Nachrichten', exact: true }).click();
-  await expect(page.getByRole('navigation', { name: 'Chats' }).getByRole('link')).toHaveCount(1);
+  await page.getByRole('button', { name: /^Nachrichten/ }).click();
+  await expect(page.getByRole('navigation', { name: 'Chats' }).getByRole('link', { name: /^#/ })).toHaveCount(1);
   const messages = page.locator('.chat-messages');
   await expect(messages.getByText('Verlauf Nachricht 54', { exact: true })).toBeVisible();
   expect(
@@ -118,7 +118,7 @@ test('chat navigation, send, polling, history, persistence and rank restrictions
   const warden = await context.newPage();
   await login(warden);
   await warden.goto('/messages');
-  await expect(warden.getByRole('navigation', { name: 'Chats' }).getByRole('link')).toHaveCount(4);
+  await expect(warden.getByRole('navigation', { name: 'Chats' }).getByRole('link', { name: /^#/ })).toHaveCount(2);
   await expect(
     warden.getByRole('navigation', { name: 'Chats' }).getByText('# Leadership'),
   ).toHaveCount(0);
@@ -145,9 +145,9 @@ test('chat navigation, send, polling, history, persistence and rank restrictions
 test('member portal rules, vehicles, properties, shared images and concept link', async ({
   page,
 }) => {
-  await login(page);
+  await login(page, 'Browser Patron');
   await page.getByRole('button', { name: 'Mitgliederbereich', exact: true }).click();
-  await expect(page.locator('.info-cards').getByRole('link')).toHaveCount(5);
+  await expect(page.locator('.info-cards').getByRole('link')).toHaveCount(6);
   await page
     .locator('.info-cards')
     .getByRole('link', { name: /Regelwerk/ })
@@ -177,15 +177,12 @@ test('member portal rules, vehicles, properties, shared images and concept link'
     await page.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
     dialog = page.getByRole('dialog');
     await dialog
-      .getByLabel(section === 'vehicles' ? 'Fahrzeugname' : 'Name', { exact: true })
-      .fill(section === 'vehicles' ? 'Schafter V12' : 'Hauptanwesen');
-    await dialog
-      .getByLabel(section === 'vehicles' ? 'Modell' : 'Standort', { exact: true })
-      .fill(section === 'vehicles' ? 'Schafter' : 'Vinewood');
+      .getByLabel(section === 'vehicles' ? 'Verfügbar ab Rang' : 'PLZ', { exact: true })
+      .fill(section === 'vehicles' ? '6' : '90001');
     await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
     await expect(
       page.getByRole('heading', {
-        name: section === 'vehicles' ? 'Schafter V12' : 'Hauptanwesen',
+        name: section === 'vehicles' ? 'Fahrzeug' : 'Anwesen 90001',
         exact: true,
       }),
     ).toBeVisible();
@@ -201,7 +198,6 @@ test('member portal rules, vehicles, properties, shared images and concept link'
   await page.goto('/member-info/concept');
   await page.getByRole('button', { name: 'Konzept hinterlegen' }).click();
   dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Titel', { exact: true }).fill('Ouroboros Konzept');
   await dialog.getByLabel('Link zum Konzept', { exact: true }).fill('https://example.org/concept');
   await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
   const link = page.getByRole('link', { name: 'Konzept öffnen' });

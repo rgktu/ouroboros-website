@@ -236,8 +236,6 @@ describe('Connected records, business rules and atomic audit trails', () => {
   });
   for (const key of [
     'contacts',
-    'route-rules',
-    'clothing',
     'warden-tasks',
     'money-tasks',
     'faction-contacts',

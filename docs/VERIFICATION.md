@@ -1,5 +1,20 @@
 # Prüfprotokoll
 
+## Ergänzung vom 23. September 2026: Messenger und Formularvalidierung
+
+- Prisma-Schema validiert; Client mit Prisma 6.19.3 generiert. `202609230001_messenger` und `202609230002_messenger_constraints` auf `ouroboros_test` angewendet, erneuter Lauf ohne ausstehende Migrationen. Seed-Wiederholbarkeit getestet.
+- Datenbankabgleich: keine Abweichung der neuen Messenger-Tabellen. Der bereits vorher bestehende Unterschied beim UUID-Default von `SanctionPayment.id` (`gen_random_uuid()` in SQL, `uuid()` im Prisma-Client) blieb unverändert; er betrifft diese Änderungen nicht.
+- **118 API-/Logiktests bestanden**: `integration`, `member-chat`, `messenger`, `message-notifications`, `query-requests`, `faction-logos`.
+- **17 betroffene Browsertests bestanden**, jeweils in den gezielten Läufen von `member-chat.spec.ts` (4), `warden-forms.spec.ts` (6) und `messenger.spec.ts` (7), mit Microsoft Edge, gebautem Client und echter lokaler API.
+- Rang 1/8/10/12, gemeinsame Mitgliederliste ohne Verwaltungsdaten, Gruppenchats, gegenseitige DMs, fremde DM- und Medien-IDs, konkurrierende DM-Erstellung, persistente Lesestände und Badges geprüft.
+- Alle fünf betroffenen Formulare einschließlich optionaler leerer Referenzen und Vercel-Rewrite-Parametern geprüft. Pflichtreferenzen und ungültige UUIDs bleiben abgewiesen.
+- Bildbetrachter mit Zoom, Text ohne HTML-Ausführung, Audio-Dateiupload und Wiedergabe sowie **echter MediaRecorder mit synthetischem Mikrofon** erfolgreich. Mikrofonverweigerung geprüft; reale Mikrofonhardware nicht automatisiert geprüft.
+- Web-Audio-Aufrufe und Desktop-Notification-API im Browser instrumentiert: ausdrückliche Freigabe, keine privaten Textinhalte, keine doppelten Benachrichtigungen, kein Ton für eigene/alte Nachrichten und persistenter Ton-Schalter geprüft. Die tatsächliche Desktop-Ausgabe des Betriebssystems wurde nicht manuell geprüft.
+- `npm run typecheck`, `npm run lint` und `npm run build` erfolgreich; keine neuen Abhängigkeiten oder Environment Variables.
+- Tests veränderten ausschließlich die separate Testdatenbank. Kein Produktionsdeployment ausgeführt. Der bestehende Vercel-Build übernimmt Migration und Seed beim nächsten Deployment; Details in [messenger.md](messenger.md).
+
+Die folgenden Abschnitte dokumentieren die früheren Prüfungen.
+
 Stand: 22. September 2026. Der vollständige fachliche Abgleich mit den 84 Abschnitten des Ausgangsprompts steht in [REQUIREMENTS.md](REQUIREMENTS.md).
 
 ## Tatsächlich ausgeführte Prüfungen
