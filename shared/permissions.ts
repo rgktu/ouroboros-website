@@ -56,6 +56,16 @@ export const delegablePermissions = operationalAreas.flatMap((area) => [
   `${area}.view`,
   `${area}.manage`,
 ]);
+export function expandAdditionalPermissions(input: string[]) {
+  const result = new Set(input);
+  for (const permission of input) {
+    const view = permission.replace(/\.manage$/, '.view');
+    if (permissionNames.includes(view)) result.add(view);
+  }
+  if (input.includes('accounts.manage')) result.add('users.view');
+  if (input.some((p) => /^(contributions|sanctions|money-tasks)\./.test(p))) result.add('members.lookup');
+  return [...result].sort();
+}
 export function rankPermissions(rank: number): string[] {
   if (rank >= 10 && rank <= 12) return [...permissionNames];
   if (rank === 8 || rank === 9)

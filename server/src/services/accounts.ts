@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { db } from '../database/client.js';
 import { hashPassword, initialPassword, normalizeName } from '../auth/password.js';
 import { nameSchema, passwordSchema } from '../../../shared/validation.js';
-import { delegablePermissions, type SessionUser } from '../../../shared/permissions.js';
+import { delegablePermissions, expandAdditionalPermissions, type SessionUser } from '../../../shared/permissions.js';
 import { audit } from './audit.js';
 import { AppError } from '../utils/errors.js';
 
@@ -74,6 +74,13 @@ export async function changeAccount(actor: SessionUser, id: string, input: unkno
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(812812)`;
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'user:' + id}))`;
     const before = await tx.user.findUniqueOrThrow({ where: { id }, select: publicUser });
+    const previousPermissions = await tx.userPermission.findMany({ where: { userId: id } });
+    const permissions = body.permissions === undefined ? undefined : expandAdditionalPermissions([
+      ...previousPermissions.map((p) => p.permissionName).filter((name) => !delegablePermissions.includes(name)),
+      ...body.permissions,
+    ]);
+    if (id === actor.id && ((body.rank !== undefined && body.rank > before.rankId) || (permissions !== undefined && JSON.stringify(permissions) !== JSON.stringify(previousPermissions.map((p) => p.permissionName).sort()))))
+      throw new AppError(403, 'SELF_PERMISSION', 'Eigene Rechte oder der eigene Rang dürfen nicht selbst erhöht werden.');
     if (
       before.rankId >= 10 &&
       body.rank !== undefined &&
@@ -90,15 +97,10 @@ export async function changeAccount(actor: SessionUser, id: string, input: unkno
       },
       select: publicUser,
     });
-    if (body.permissions !== undefined) {
+    if (permissions !== undefined) {
       await tx.userPermission.deleteMany({ where: { userId: id } });
-      const permissions = new Set(body.permissions);
-      for (const permission of body.permissions)
-        if (permission.endsWith('.manage')) permissions.add(permission.replace('.manage', '.view'));
-      if ([...permissions].some((p) => /^(contributions|sanctions|money-tasks)\./.test(p)))
-        permissions.add('members.lookup');
       await tx.userPermission.createMany({
-        data: [...permissions].map((permissionName) => ({ userId: id, permissionName })),
+        data: permissions.map((permissionName) => ({ userId: id, permissionName })),
         skipDuplicates: true,
       });
     }
@@ -111,8 +113,8 @@ export async function changeAccount(actor: SessionUser, id: string, input: unkno
       entityType: 'users',
       entityId: id,
       description: `Zugang von ${after.icName} aktualisiert.`,
-      before,
-      after: { ...after, permissions: body.permissions },
+      before: { ...before, permissions: previousPermissions.map((p) => p.permissionName) },
+      after: { ...after, permissions },
     });
     return after;
   });

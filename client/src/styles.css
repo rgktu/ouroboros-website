@@ -722,11 +722,18 @@ svg {
   text-align: center;
   animation: arrive 0.7s ease-out;
 }
+.member-permissions { margin-top: 20px; }
+.member-permission-group { border-top: 1px solid var(--line); }
+.member-permission-group summary { display: flex; justify-content: space-between; gap: 12px; cursor: pointer; padding: 15px 0; color: var(--gold-bright); }
+.member-permission-group summary > span { color: var(--muted); font-size: 12px; }
+.member-permission-row { display: flex; align-items: start; gap: 12px; padding: 12px 0; }
+.member-permission-row input[type='checkbox'] { width: 16px; height: 16px; flex-shrink: 0; margin-top: 3px; accent-color: var(--gold); }
+.member-permission-row small, .member-permission-source { display: block; font-size: 12px; margin-top: 5px; color: var(--muted); }
+.member-permission-source { color: var(--gold); }
 .login-logo {
   width: 100px;
   height: 100px;
   object-fit: contain;
-  mix-blend-mode: screen;
   display: block;
   margin: 0 auto 26px;
   filter: drop-shadow(0 0 22px #c6aa7019);

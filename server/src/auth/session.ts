@@ -48,7 +48,7 @@ export const requireSession: RequestHandler = async (req, _res, next) => {
         ...user.rank.permissions.map((p) => p.permissionName),
         ...user.permissions.map((p) => p.permissionName),
       ]),
-    ).filter((permission) => permission !== 'memberInfo.manage' || user.rankId >= 10),
+    ),
     mustChangePassword: user.mustChangePassword,
     lastLogin: user.lastLogin?.toISOString() ?? null,
   };

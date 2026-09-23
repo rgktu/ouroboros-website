@@ -3,8 +3,15 @@ import { db } from '../database/client.js';
 import { requirePermission } from '../permissions/access.js';
 import { accountAction, changeAccount, createAccount, publicUser } from '../services/accounts.js';
 import { idSchema, listQuerySchema } from '../../../shared/validation.js';
+import { getUserPermissions, setUserPermissions } from '../services/user-permissions.js';
 
 export const usersRouter = Router();
+usersRouter.get('/:id/permissions', requirePermission('accounts.manage'), async (req, res) => {
+  res.json(await getUserPermissions(req.user!, idSchema.parse(req.params.id)));
+});
+usersRouter.patch('/:id/permissions', requirePermission('accounts.manage'), async (req, res) => {
+  res.json(await setUserPermissions(req.user!, idSchema.parse(req.params.id), req.body));
+});
 usersRouter.get('/', requirePermission('users.view'), async (req, res) => {
   const { page, pageSize, q, status, rank } = listQuerySchema.parse(req.query);
   const where = {

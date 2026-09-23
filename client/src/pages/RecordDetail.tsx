@@ -27,6 +27,7 @@ import {
 import { RecordForm } from '../components/RecordForm';
 import { fieldValue, RecordList } from '../components/RecordList';
 import { Attachments } from '../components/Attachments';
+import { MemberPermissions } from '../components/MemberPermissions';
 
 export function RecordDetail() {
   const { resource: key, id } = useParams();
@@ -225,6 +226,7 @@ export function RecordDetail() {
           </dl>
         </section>
       )}
+      {tab === 'details' && key === 'members' && can('accounts.manage') && <MemberPermissions userId={typeof data.userId === 'string' ? data.userId : null} />}
       {tab === 'connections' && links.map((link) => <Related key={link.resource.key} {...link} />)}
       {tab === 'files' && <Attachments entityType={key!} entityId={id!} manage={manage} />}{' '}
       {tab === 'history' && <EntityHistory resource={key!} id={id!} />}{' '}
@@ -363,14 +365,12 @@ function relatedResources(key: string, id: string) {
       ['contributions', 'memberId'],
       ['sanctions', 'memberId'],
       ['money-tasks', 'memberId'],
-      ['leadership-tasks', 'memberId'],
     ],
   };
-  return (mapping[key] ?? []).map(([target, field]) => ({
-    resource: resourceMap[target],
-    field,
-    id,
-  }));
+  return (mapping[key] ?? []).flatMap(([target, field]) => {
+    const resource = resourceMap[target];
+    return resource ? [{ resource, field, id }] : [];
+  });
 }
 function Related({ resource, field, id }: { resource: Resource; field: string; id: string }) {
   const [page, setPage] = useState(1);
