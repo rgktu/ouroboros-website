@@ -15,7 +15,10 @@ import { api, patch } from '../services/api';
 import {
   claimNotification,
   notificationTitle,
+  playNotificationTone,
   playMessageTone,
+  type NotificationSoundType,
+  type UserNotificationPreferences,
 } from '../services/message-notifications';
 import logo from '../assets/logo.webp';
 
@@ -24,8 +27,10 @@ interface MessengerState {
   error: string;
   sound: boolean;
   saving: boolean;
+  preferences: UserNotificationPreferences;
   refresh: () => Promise<void>;
   setSound: (value: boolean) => Promise<void>;
+  updatePreferences: (updates: Partial<UserNotificationPreferences>) => Promise<void>;
   incoming: (events: ChatEvent[]) => Promise<void>;
   rememberChannel: (channel: ChatSummary) => void;
 }
@@ -44,9 +49,17 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
   const lifetime = useRef<AbortController | null>(null);
   const [inbox, setInbox] = useState<ChatInbox | null>(null);
   const [error, setError] = useState('');
-  const [sound, setSoundValue] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const soundRef = useRef(true);
+  const defaultPreferences: UserNotificationPreferences = {
+    desktopNotificationsEnabled: true,
+    notificationSoundEnabled: true,
+    notificationSound: 'standard',
+    messageNotificationsEnabled: true,
+    sanctionNotificationsEnabled: true,
+  };
+  const [preferences, setPreferences] = useState<UserNotificationPreferences>(defaultPreferences);
+  const preferencesRef = useRef<UserNotificationPreferences>(defaultPreferences);
+  preferencesRef.current = preferences;
+
   const audio = useRef<AudioContext | null>(null);
   const seen = useRef(0);
   const known = useRef(new Set<string>());
@@ -87,22 +100,48 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
         if (event.sequence <= seen.current || known.current.has(event.id)) continue;
         known.current.add(event.id);
         if (!(await claimNotification(userId, event.id))) continue;
-        if (soundRef.current && audio.current) playMessageTone(audio.current);
+
+        const prefs = preferencesRef.current;
+        // Sound
+        if (prefs.notificationSoundEnabled && audio.current) {
+          playNotificationTone(audio.current, prefs.notificationSound);
+        }
+
+        const channelTarget = `/messages/${event.kind === 'DIRECT' ? event.channelId : event.channelKey.toLowerCase()}`;
+        const title = notificationTitle(event);
+        const preview = event.kind === 'DIRECT'
+          ? `Neue Direktnachricht von ${event.authorName}`
+          : `Neue Nachricht in #${event.name} von ${event.authorName}`;
+
+        // App-internal toast popup (bottom-right)
+        if (prefs.messageNotificationsEnabled) {
+          notify({
+            kind: 'message',
+            title,
+            subtitle: preview,
+            duration: 6000,
+            onClick: () => {
+              navigateRef.current(channelTarget);
+            },
+          });
+        }
+
+        // Browser desktop notification
         if (
+          prefs.desktopNotificationsEnabled &&
           'Notification' in window &&
           Notification.permission === 'granted' &&
           (document.hidden || !document.hasFocus())
         ) {
           try {
-            const notification = new Notification(notificationTitle(event), {
+            const notification = new Notification(title, {
+              body: preview,
               tag: event.id,
               icon: logo,
             });
             notification.onclick = () => {
               window.focus();
-              navigateRef.current(
-                `/messages/${event.kind === 'DIRECT' ? event.channelId : event.channelKey.toLowerCase()}`,
-              );
+              navigateRef.current(channelTarget);
               notification.close();
             };
           } catch {
@@ -172,11 +211,16 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
       if (!controller.signal.aborted)
         timer = window.setTimeout(poll, document.hidden ? 15000 : 5000);
     };
-    void api<{ messageSound: boolean }>('/chats/preferences', { signal: controller.signal })
+    void api<UserNotificationPreferences>('/chats/preferences', { signal: controller.signal })
       .then((p) => {
         if (!controller.signal.aborted) {
-          setSoundValue(p.messageSound);
-          soundRef.current = p.messageSound;
+          setPreferences({
+            desktopNotificationsEnabled: p.desktopNotificationsEnabled ?? true,
+            notificationSoundEnabled: p.notificationSoundEnabled ?? p.messageSound ?? true,
+            notificationSound: p.notificationSound ?? 'standard',
+            messageNotificationsEnabled: p.messageNotificationsEnabled ?? true,
+            sanctionNotificationsEnabled: p.sanctionNotificationsEnabled ?? true,
+          });
         }
       })
       .catch(() => {});
@@ -197,28 +241,52 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
       audio.current = null;
     };
   }, [userId, mustChangePassword, incoming, refresh]);
-  async function setSound(value: boolean) {
+
+  const [saving, setSaving] = useState(false);
+
+  async function updatePreferences(updates: Partial<UserNotificationPreferences>) {
     if (saving) return;
-    const previous = soundRef.current;
+    const previous = preferencesRef.current;
+    const next = { ...previous, ...updates };
     setSaving(true);
-    setSoundValue(value);
-    soundRef.current = value;
+    setPreferences(next);
     try {
-      await patch('/chats/preferences', { messageSound: value });
-      setSoundValue(value);
-      soundRef.current = value;
-      notify('Nachrichtenton gespeichert.');
+      const saved = await patch<UserNotificationPreferences>('/chats/preferences', updates);
+      setPreferences({
+        desktopNotificationsEnabled: saved.desktopNotificationsEnabled ?? next.desktopNotificationsEnabled,
+        notificationSoundEnabled: saved.notificationSoundEnabled ?? next.notificationSoundEnabled,
+        notificationSound: saved.notificationSound ?? next.notificationSound,
+        messageNotificationsEnabled: saved.messageNotificationsEnabled ?? next.messageNotificationsEnabled,
+        sanctionNotificationsEnabled: saved.sanctionNotificationsEnabled ?? next.sanctionNotificationsEnabled,
+      });
+      notify('Benachrichtigungseinstellungen gespeichert.');
     } catch (e) {
-      setSoundValue(previous);
-      soundRef.current = previous;
+      setPreferences(previous);
       notify((e as Error).message, true);
+      throw e;
     } finally {
       setSaving(false);
     }
   }
+
+  async function setSound(value: boolean) {
+    await updatePreferences({ notificationSoundEnabled: value, messageSound: value });
+  }
+
   return (
     <Context.Provider
-      value={{ inbox, error, sound, saving, refresh, setSound, incoming, rememberChannel }}
+      value={{
+        inbox,
+        error,
+        sound: preferences.notificationSoundEnabled,
+        saving,
+        preferences,
+        refresh,
+        setSound,
+        updatePreferences,
+        incoming,
+        rememberChannel,
+      }}
     >
       {children}
     </Context.Provider>

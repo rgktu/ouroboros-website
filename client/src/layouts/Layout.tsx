@@ -193,12 +193,10 @@ export function Layout() {
             <UserRound size={19} />
             <span>Mein Account</span>
           </NavLink>
-          {can('settings.view') && (
-            <NavLink className="nav-item" to="/settings" onClick={() => setMobile(false)}>
-              <Settings size={19} />
-              <span>Einstellungen</span>
-            </NavLink>
-          )}
+          <NavLink className="nav-item" to="/settings" onClick={() => setMobile(false)}>
+            <Settings size={19} />
+            <span>Einstellungen</span>
+          </NavLink>
         </nav>
         <div className="sidebar-bottom">
           <div className="confidential">

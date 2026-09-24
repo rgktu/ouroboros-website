@@ -21,18 +21,65 @@ chatsRouter.get('/', async (req, res) => {
   res.json(keys.map((key) => channels.find((c) => c.key === key)).filter(Boolean));
 });
 chatsRouter.get('/preferences', async (req, res) => {
-  res.json(
-    await db.user.findUniqueOrThrow({
-      where: { id: req.user!.id },
-      select: { messageSound: true },
-    }),
-  );
+  const user = await db.user.findUniqueOrThrow({
+    where: { id: req.user!.id },
+    select: {
+      messageSound: true,
+      desktopNotificationsEnabled: true,
+      notificationSoundEnabled: true,
+      notificationSound: true,
+      messageNotificationsEnabled: true,
+      sanctionNotificationsEnabled: true,
+    },
+  });
+  res.json({
+    messageSound: user.messageSound,
+    desktopNotificationsEnabled: user.desktopNotificationsEnabled,
+    notificationSoundEnabled: user.notificationSoundEnabled,
+    notificationSound: user.notificationSound,
+    messageNotificationsEnabled: user.messageNotificationsEnabled,
+    sanctionNotificationsEnabled: user.sanctionNotificationsEnabled,
+  });
 });
 chatsRouter.patch('/preferences', async (req, res) => {
-  const data = z.object({ messageSound: z.boolean() }).strict().parse(req.body);
-  res.json(
-    await db.user.update({ where: { id: req.user!.id }, data, select: { messageSound: true } }),
-  );
+  const schema = z.object({
+    messageSound: z.boolean().optional(),
+    desktopNotificationsEnabled: z.boolean().optional(),
+    notificationSoundEnabled: z.boolean().optional(),
+    notificationSound: z.enum(['standard', 'soft', 'bell', 'minimal', 'digital']).optional(),
+    messageNotificationsEnabled: z.boolean().optional(),
+    sanctionNotificationsEnabled: z.boolean().optional(),
+  }).strict();
+  const input = schema.parse(req.body);
+  const data: {
+    messageSound?: boolean;
+    desktopNotificationsEnabled?: boolean;
+    notificationSoundEnabled?: boolean;
+    notificationSound?: string;
+    messageNotificationsEnabled?: boolean;
+    sanctionNotificationsEnabled?: boolean;
+  } = { ...input };
+
+  // Keep messageSound and notificationSoundEnabled in sync for compatibility
+  if (input.notificationSoundEnabled !== undefined && input.messageSound === undefined) {
+    data.messageSound = input.notificationSoundEnabled;
+  } else if (input.messageSound !== undefined && input.notificationSoundEnabled === undefined) {
+    data.notificationSoundEnabled = input.messageSound;
+  }
+
+  const updated = await db.user.update({
+    where: { id: req.user!.id },
+    data,
+    select: {
+      messageSound: true,
+      desktopNotificationsEnabled: true,
+      notificationSoundEnabled: true,
+      notificationSound: true,
+      messageNotificationsEnabled: true,
+      sanctionNotificationsEnabled: true,
+    },
+  });
+  res.json(updated);
 });
 chatsRouter.get('/inbox', async (req, res) => {
   const user = req.user!;

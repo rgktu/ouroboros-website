@@ -58,7 +58,12 @@ model User {
   auditLogs          AuditLog[]
   chatMessages       ChatMessage[]
   chatParticipants   ChatParticipant[]
-  messageSound       Boolean          @default(true)
+  messageSound                 Boolean @default(true)
+  desktopNotificationsEnabled  Boolean @default(true)
+  notificationSoundEnabled     Boolean @default(true)
+  notificationSound            String  @default("standard")
+  messageNotificationsEnabled  Boolean @default(true)
+  sanctionNotificationsEnabled Boolean @default(true)
   Member_userId      Member?          @relation("Member_userId")
   inventoryItems    InventoryItem[]
   inventoryMovements InventoryMovement[]
