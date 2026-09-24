@@ -205,40 +205,49 @@ export function RecordDetail() {
                     can(`${f.ref}.view`) ||
                     (f.ref === 'members' && can('members.lookup'))),
               )
-              .map((field) => (
-                <div key={field.key} className={field.kind === 'textarea' ? 'full' : ''}>
-                  <dt>{field.label}</dt>
-                  <dd>
-                    {field.kind === 'reference' && data[field.key] && can(`${field.ref}.view`) ? (
-                      <Link to={`/${field.ref}/${data[field.key]}`}>{fieldValue(field, data)}</Link>
-                    ) : field.key === 'status' ? (
-                      <Badge value={data.status} sanction={resource.key === 'sanctions'} />
-                    ) : (
-                      fieldValue(field, data)
-                    )}
-                  </dd>
-                </div>
-              ))}
-            {key === 'factions' && (
-              <div className="full">
-                <dt>Fraktionsfarben</dt>
-                <dd>
-                  {Array.isArray(data.colors) && data.colors.length > 0 ? (
-                    <div className="faction-color-badges">
-                      {(data.colors as { id?: string; name: string; hex: string }[]).map((c, i) => (
-                        <div key={c.id || i} className="faction-color-badge">
-                          <span className="color-swatch" style={{ backgroundColor: c.hex }} />
-                          <span className="color-name">{c.name}</span>
-                          <span className="color-hex">{c.hex}</span>
-                        </div>
-                      ))}
+              .flatMap((field) => {
+                const element = (
+                  <div key={field.key} className={field.kind === 'textarea' ? 'full' : ''}>
+                    <dt>{field.label}</dt>
+                    <dd>
+                      {field.kind === 'reference' && data[field.key] && can(`${field.ref}.view`) ? (
+                        <Link to={`/${field.ref}/${data[field.key]}`}>{fieldValue(field, data)}</Link>
+                      ) : field.key === 'status' ? (
+                        <Badge value={data.status} sanction={resource.key === 'sanctions'} />
+                      ) : (
+                        fieldValue(field, data)
+                      )}
+                    </dd>
+                  </div>
+                );
+                if (key === 'factions' && field.key === 'status') {
+                  const colorsElement = (
+                    <div key="faction-colors">
+                      <dt>Farben</dt>
+                      <dd>
+                        {Array.isArray(data.colors) && data.colors.length > 0 ? (
+                          <div className="faction-color-swatches">
+                            {(data.colors as { id?: string; name: string; hex: string }[]).map((c, i) => (
+                              <div
+                                key={c.id || i}
+                                className="faction-color-swatch-item"
+                                title={`${c.name || 'Farbe'} (${c.hex})`}
+                              >
+                                <span className="color-box" style={{ backgroundColor: c.hex }} />
+                                {c.name && <span className="color-label">{c.name}</span>}
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="muted">—</span>
+                        )}
+                      </dd>
                     </div>
-                  ) : (
-                    <span className="muted">Keine Farben angegeben</span>
-                  )}
-                </dd>
-              </div>
-            )}
+                  );
+                  return [colorsElement, element];
+                }
+                return [element];
+              })}
             {data.receivedAt ? (
               <div>
                 <dt>Erhalten am</dt>

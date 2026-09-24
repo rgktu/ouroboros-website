@@ -3319,52 +3319,165 @@ label {
 @media (max-width: 700px) { .todo-item { flex-wrap: wrap; } .todo-content { min-width: 150px; } }
 
 /* Faction Colors & Clothing */
-.faction-color-badges {
+.faction-color-swatches {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 6px;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
 }
-.faction-color-badge {
+.faction-color-swatch-item {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   background: #181818;
   border: 1px solid var(--line);
-  padding: 6px 12px;
+  padding: 5px 10px;
   border-radius: 6px;
   font-size: 11px;
 }
-.color-swatch {
-  width: 16px;
-  height: 16px;
+.faction-color-swatch-item .color-box {
+  width: 20px;
+  height: 20px;
   border-radius: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
   flex-shrink: 0;
 }
-.color-name {
+.faction-color-swatch-item .color-label {
   color: #e2e1d0;
+  font-size: 11px;
   font-weight: 500;
-}
-.color-hex {
-  color: var(--muted);
-  font-size: 10px;
-  font-family: monospace;
 }
 
 .faction-colors-editor {
   margin-top: 16px;
 }
-.colors-list {
+.selected-colors-preview {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: 10px;
-  margin-bottom: 12px;
+  margin: 10px 0 16px;
+  padding: 12px;
+  background: #141414;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-height: 52px;
+  align-items: center;
 }
-.color-row {
+.selected-color-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #212121;
+  border: 1px solid #3d3d3d;
+  padding: 5px 8px 5px 6px;
+  border-radius: 6px;
+  position: relative;
+}
+.color-pill-picker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 28px;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.color-pill-box {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  flex-shrink: 0;
+}
+.color-pill-name-input {
+  background: transparent;
+  border: none;
+  color: #e2e1d0;
+  font-size: 12px;
+  font-weight: 500;
+  width: 90px;
+  padding: 0 4px;
+}
+.color-pill-name-input:focus {
+  outline: none;
+  background: #161616;
+  border-radius: 4px;
+}
+.color-pill-remove {
+  background: transparent;
+  border: none;
+  color: #888;
+  cursor: pointer;
+  padding: 2px;
+  display: flex;
+  align-items: center;
+  border-radius: 3px;
+  transition: color 0.15s;
+}
+.color-pill-remove:hover {
+  color: #e06c75;
+}
+
+.color-palette-heading {
+  font-size: 11px;
+  color: #8a8a8a;
+  margin-bottom: 8px;
+}
+.color-palette-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.color-preset-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #1a1a1a;
+  border: 1px solid #333;
+  padding: 6px 11px;
+  border-radius: 6px;
+  color: #cccccc;
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.color-preset-button:hover {
+  border-color: var(--gold);
+  color: #ffffff;
+  background: #242424;
+}
+.color-preset-button .preset-box {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  flex-shrink: 0;
+}
+.color-preset-button.custom-toggle {
+  border-style: dashed;
+  border-color: #555;
+}
+.color-preset-button.custom-toggle.active {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: #2a2618;
+}
+
+.custom-color-form {
+  margin-top: 12px;
+  padding: 12px;
+  background: #161616;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.custom-color-inputs {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
 }
 .color-picker-input {
   width: 40px;
@@ -3377,11 +3490,11 @@ label {
 }
 .color-name-input {
   flex: 2;
-  min-width: 0;
+  min-width: 140px;
 }
 .color-hex-input {
   flex: 1;
-  min-width: 80px;
+  min-width: 90px;
   font-family: monospace;
 }
 
@@ -3426,4 +3539,5 @@ label {
   padding: 0;
   margin: 0;
 }
+
 
