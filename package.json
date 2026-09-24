@@ -12,10 +12,10 @@
   ],
   "scripts": {
     "dev": "concurrently -k -n SERVER,CLIENT \"npm run dev -w server\" \"npm run dev -w client\"",
-    "build": "npm run generate && npm run build -w server && npm run build -w client",
-    "build:vercel": "npm run check:deployment && npm run generate && npm run db:migrate && npm run db:seed && npm run build -w client",
+    "build": "npm run generate && npm run typecheck && npm run build -w server && npm run build -w client",
+    "build:vercel": "npm run check:deployment && npm run generate && npm run typecheck && npm run db:migrate && npm run db:seed && npm run build -w client",
     "check:deployment": "tsx scripts/check-deployment.ts",
-    "typecheck": "tsc --noEmit -p server/tsconfig.json && tsc --noEmit -p client/tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p client/tsconfig.json",
     "lint": "eslint .",
     "format": "prettier --write client/src server/src shared tests scripts *.json *.md",
     "generate": "prisma generate --schema server/prisma/schema.prisma",
@@ -52,5 +52,13 @@
     "typescript-eslint": "^8.46.0",
     "@vercel/node": "^5.5.16",
     "vitest": "^3.2.4"
+  },
+  "allowScripts": {
+    "@prisma/client@6.19.3": true,
+    "@prisma/engines@6.19.3": true,
+    "esbuild@0.27.0": true,
+    "esbuild@0.28.2": true,
+    "prisma@6.19.3": true,
+    "sharp@0.34.5": true
   }
 }

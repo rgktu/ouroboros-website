@@ -30,7 +30,9 @@ export async function createInventory(actor: SessionUser, input: unknown) {
   demand(actor, 'inventory.manage');
   const data = inventoryCreateSchema.parse(input);
   return db.$transaction(async (tx) => {
-    const item = await tx.inventoryItem.create({ data: { ...data, createdBy: actor.id } });
+    const item = await tx.inventoryItem.create({
+      data: { ...data, creator: { connect: { id: actor.id } } },
+    });
     await tx.inventoryMovement.create({
       data: {
         itemId: item.id,
