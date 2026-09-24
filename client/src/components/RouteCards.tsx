@@ -100,6 +100,10 @@ export function RouteCards({ rows, onChanged }: { rows: RecordData[]; onChanged?
                     {String(row.location || 'Standort nicht hinterlegt')}
                   </p>
                   {can('routes.manage') && (
+                    <></>
+                  )}
+                  <p>Routenbesitzer: {String(row.owner || 'Nicht angegeben')}</p>
+                  {can('routes.manage') && (
                     <div className="route-card-actions">
                       <button className="button secondary" onClick={() => setEdit(row)}>
                         Bearbeiten

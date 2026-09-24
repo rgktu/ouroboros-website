@@ -3275,7 +3275,7 @@ label {
 .task-completed .todo-content strong { color: #85b399; }
 .todo-content small { display: block; color: var(--muted); margin-top: 8px; font-size: 11px; }
 .task-complete { flex-shrink: 0; }
-.inventory-filters { padding: 0 20px; margin-bottom: 0; }
+.inventory-filters { padding: 10px 20px 0; margin-bottom: 0; }
 .inventory-actions { display: flex; flex-wrap: wrap; gap: 10px; min-width: 235px; max-width: 300px; }
 .inventory-actions .button { padding: 7px 10px; }
 .inventory-actions .text-button { font-size: 11px; }

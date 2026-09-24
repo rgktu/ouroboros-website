@@ -157,6 +157,7 @@ const resourceDefinitions: Resource[] = [
     fields: [
       text('name', 'Routenname', true),
       text('location', 'Standort'),
+      text('owner', 'Routenbesitzer'),
       state(),
       description,
       note,

@@ -60,7 +60,7 @@ export function PersonalSanctions({ id }: { id?: string }) {
         <div className="info-articles">
           {rows.map((item) => (
             <article className="panel info-article" key={item.id}>
-              <Badge value={item.status} />
+              <Badge value={item.status} sanction />
               <h2>{item.reason || item.name}</h2>
               <dl className="detail-grid">
                 <div>

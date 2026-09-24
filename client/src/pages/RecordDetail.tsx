@@ -102,7 +102,7 @@ export function RecordDetail() {
       />
       <div className="detail-status">
         {['money-tasks', 'warden-tasks'].includes(key!) && <CompleteTaskButton key={`${data.id}:${data.status}`} resource={key!} task={data} onChanged={reload} />}
-        <Badge value={data.status} />
+        <Badge value={data.status} sanction={resource.key === 'sanctions'} />
         {data.rank ? <span>Rang {String(data.rank)}</span> : null}
         {data.relationship ? <Badge value={data.relationship} /> : null}
         {data.dueAt ? (
@@ -133,7 +133,7 @@ export function RecordDetail() {
             </div>
             <div>
               <dt>Status</dt>
-              <dd><Badge value={data.status} /></dd>
+              <dd><Badge value={data.status} sanction={resource.key === 'sanctions'} /></dd>
             </div>
           </div>
           {manage && !['BEZAHLT', 'ERLEDIGT', 'AUFGEHOBEN'].includes(String(data.status)) && (
@@ -200,7 +200,7 @@ export function RecordDetail() {
                     {field.kind === 'reference' && data[field.key] && can(`${field.ref}.view`) ? (
                       <Link to={`/${field.ref}/${data[field.key]}`}>{fieldValue(field, data)}</Link>
                     ) : field.key === 'status' ? (
-                      <Badge value={data.status} />
+                      <Badge value={data.status} sanction={resource.key === 'sanctions'} />
                     ) : (
                       fieldValue(field, data)
                     )}

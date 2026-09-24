@@ -123,7 +123,7 @@ export function Empty({
     </div>
   );
 }
-export function Badge({ value }: { value: unknown }) {
+export function Badge({ value, sanction = false }: { value: unknown; sanction?: boolean }) {
   const text = String(value ?? '');
   const tone = [
     'AKTIV',
@@ -141,7 +141,7 @@ export function Badge({ value }: { value: unknown }) {
         ? 'gold'
         : '';
   return (
-    <span className={`badge ${tone}`}>
+    <span className={`badge ${sanction && text === 'OFFEN' ? 'red' : tone}`}>
       <i />
       {text || '—'}
     </span>

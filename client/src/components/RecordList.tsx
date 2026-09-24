@@ -9,6 +9,7 @@ import { CompleteTaskButton } from './CompleteTaskButton';
 
 export function fieldValue(field: Field, row: RecordData) {
   const value = row[field.key];
+  if (field.key === 'owner') return String(value || 'Nicht angegeben');
   if (field.kind === 'reference')
     return (row._labels as Record<string, string> | undefined)?.[field.key] ?? '—';
   if (field.kind === 'money') return money(value);
@@ -34,7 +35,7 @@ export function RecordList({
             <div className="card-body">
               <div className="card-footer">
                 <span className="eyebrow">PERSON</span>
-                <Badge value={row.status} />
+                <Badge value={row.status} sanction />
               </div>
               <h3>{(row._labels as Record<string, string> | undefined)?.memberId ?? '—'}</h3>
               <p>{String(row.reason || 'Kein Grund hinterlegt')}</p>

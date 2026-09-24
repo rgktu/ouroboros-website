@@ -105,6 +105,7 @@ const routeSelect = {
   id: true,
   name: true,
   location: true,
+  owner: true,
   status: true,
   description: true,
   notes: true,

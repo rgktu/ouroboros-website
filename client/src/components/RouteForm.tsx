@@ -26,6 +26,7 @@ export function RouteForm({
   const notify = useToast();
   const [name, setName] = useState(record?.name ?? '');
   const [location, setLocation] = useState(String(record?.location ?? ''));
+  const [owner, setOwner] = useState(String(record?.owner ?? ''));
   const [notes, setNotes] = useState(String(record?.notes ?? ''));
   const [description, setDescription] = useState(String(record?.description ?? ''));
   const [status, setStatus] = useState(record?.status ?? 'AKTIV');
@@ -83,6 +84,7 @@ export function RouteForm({
       const input = resourceSchema(resourceMap.routes).parse({
         name,
         location,
+        owner,
         notes,
         description,
         status,
@@ -141,6 +143,15 @@ export function RouteForm({
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
                 placeholder="z. B. Sandy Shores"
+                maxLength={200}
+              />
+            </label>
+            <label htmlFor={`${prefix}-owner`}>
+              Routenbesitzer
+              <input
+                id={`${prefix}-owner`}
+                value={owner}
+                onChange={(e) => setOwner(e.target.value)}
                 maxLength={200}
               />
             </label>

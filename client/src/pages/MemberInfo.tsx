@@ -315,6 +315,7 @@ interface MemberRoute {
   id: string;
   name: string;
   location: string | null;
+  owner: string | null;
   status: string;
   description: string | null;
   notes: string | null;
@@ -375,6 +376,10 @@ function MemberRouteArticle({ route, detail }: { route: MemberRoute; detail: boo
         <div>
           <dt>Standort</dt>
           <dd>{route.location || 'Nicht angegeben'}</dd>
+        </div>
+        <div>
+          <dt>Routenbesitzer</dt>
+          <dd>{route.owner || 'Nicht angegeben'}</dd>
         </div>
       </dl>
       {route.description && <p className="info-text">{route.description}</p>}
