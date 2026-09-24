@@ -194,9 +194,10 @@ export async function listRecords(resource: Resource, input: unknown, actor: Ses
       };
   }
   Object.assign(where, publishedFilter(resource, actor));
-  const [rows, total] = await db.$transaction(async (tx) =>
-    Promise.all([
-      repository(resource, tx).findMany({
+  // Independent reads: the previous READ COMMITTED transaction did not provide
+  // a shared snapshot, but held a pooled connection and added BEGIN/COMMIT roundtrips.
+  const [rows, total] = await Promise.all([
+      repository(resource).findMany({
         where,
         orderBy:
           resource.key === 'info-rules'
@@ -205,9 +206,8 @@ export async function listRecords(resource: Resource, input: unknown, actor: Ses
         skip: (page - 1) * pageSize,
         take: pageSize,
       }),
-      repository(resource, tx).count({ where }),
-    ]),
-  );
+      repository(resource).count({ where }),
+    ]);
   let summary;
   if (resource.key === 'contributions') {
     // Week totals remain stable when the member list is searched or filtered.

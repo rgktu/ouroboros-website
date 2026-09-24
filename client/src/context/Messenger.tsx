@@ -40,6 +40,7 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
   const navigateRef = useRef(navigate);
   navigateRef.current = navigate;
   const refreshPending = useRef<Promise<void> | null>(null);
+  const inboxUpdated = useRef(0);
   const lifetime = useRef<AbortController | null>(null);
   const [inbox, setInbox] = useState<ChatInbox | null>(null);
   const [error, setError] = useState('');
@@ -57,6 +58,7 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
     const pending = api<ChatInbox>('/chats/inbox', { signal: controller?.signal })
       .then((result) => {
         if (controller?.signal.aborted) return;
+        inboxUpdated.current = Date.now();
         setInbox((previous) =>
           JSON.stringify(previous) === JSON.stringify(result) ? previous : result,
         );
@@ -119,6 +121,7 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
     let cursor: number | undefined;
     let timer: number;
     ready.current = false;
+    inboxUpdated.current = 0;
     seen.current = 0;
     known.current.clear();
     const unlock = () => {
@@ -131,13 +134,17 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
       if (busy || controller.signal.aborted) return;
       busy = true;
       try {
+        // Poll the small event cursor frequently; rebuild the full inbox only on
+        // changes or periodically for reads in other tabs / changed peer metadata.
+        const refreshInbox = cursor === undefined || Date.now() - inboxUpdated.current >= 30000;
         const [, firstEvents] = await Promise.all([
-          refresh(),
+          refreshInbox ? refresh() : Promise.resolve(),
           api<ChatEvents>(`/chats/events${cursor === undefined ? '' : `?after=${cursor}`}`, {
             signal: controller.signal,
           }),
         ]);
         if (controller.signal.aborted) return;
+        if (!refreshInbox && firstEvents.cursor !== cursor) await refresh();
         for (let batch = 0; batch < 4; batch++) {
           const events =
             batch === 0

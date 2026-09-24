@@ -268,7 +268,7 @@ function ChatThread({ channel }: { channel: ChatSummary }) {
             scroll.current = 'bottom';
           if (!initialized) setBefore(result.nextCursor);
           if (initialized)
-            await freshHandler.current(
+            void freshHandler.current(
               result.items
                 .filter((m) => m.author.id !== userId)
                 .map((m) => ({
@@ -280,7 +280,7 @@ function ChatThread({ channel }: { channel: ChatSummary }) {
                   name: channel.name,
                   authorName: m.author.icName,
                 })),
-            );
+            ).catch(() => { /* Notification delivery must not delay message rendering. */ });
           if (result.items.length) newest.current = result.items.at(-1)!.id;
           if (result.items.length) setItems((previous) => merge(previous, result.items));
           const more = initialized && result.hasMore;
