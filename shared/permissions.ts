@@ -84,6 +84,11 @@ export function expandAdditionalPermissions(input: string[]) {
         (p) => p.startsWith('info-') && p.endsWith(`.${action}`),
       ))
         result.add(name);
+    if (input.includes(`factions.${action}`))
+      for (const name of permissionNames.filter(
+        (p) => p.startsWith('faction-') && p.endsWith(`.${action}`),
+      ))
+        result.add(name);
   }
   for (const permission of [...result]) {
     const view = permission.replace(/\.manage$/, '.view');

@@ -487,6 +487,7 @@ const resourceDefinitions: Resource[] = [
     singular: 'Fraktionsmitglied',
     group: 'leadership',
     description: 'Bekannte Mitglieder der Fraktion.',
+    images: true,
     hidden: true,
     fields: [
       text('firstName', 'Vorname', true),

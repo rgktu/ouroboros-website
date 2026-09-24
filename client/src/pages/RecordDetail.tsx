@@ -31,6 +31,7 @@ import { MemberPermissions } from '../components/MemberPermissions';
 import { CompleteTaskButton } from '../components/CompleteTaskButton';
 import { FactionMembersSection } from '../components/FactionMembersSection';
 import { FactionClothingSection } from '../components/FactionClothingSection';
+import { FactionColorViewer } from '../components/FactionColorViewer';
 
 export function RecordDetail() {
   const { resource: key, id } = useParams();
@@ -41,6 +42,7 @@ export function RecordDetail() {
   const [edit, setEdit] = useState(false);
   const [action, setAction] = useState<'archive' | 'receive' | null>(null);
   const [paymentOpen, setPaymentOpen] = useState(false);
+  const [colorViewerIndex, setColorViewerIndex] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState('details');
   const allowed = Boolean(resource && can(`${key}.view`));
@@ -196,7 +198,7 @@ export function RecordDetail() {
             <h2>Allgemeine Informationen</h2>
             <span className="eyebrow">OUROBOROS</span>
           </div>
-          <dl className="detail-grid">
+          <dl className={`detail-grid ${key === 'factions' ? 'faction-detail-grid' : ''}`}>
             {resource.fields
               .filter(
                 (f) =>
@@ -230,8 +232,17 @@ export function RecordDetail() {
                             {(data.colors as { id?: string; name: string; hex: string }[]).map((c, i) => (
                               <div
                                 key={c.id || i}
-                                className="faction-color-swatch-item"
-                                title={`${c.name || 'Farbe'} (${c.hex})`}
+                                className="faction-color-swatch-item clickable"
+                                role="button"
+                                tabIndex={0}
+                                title={`${c.name || 'Farbe'} (${c.hex}) — Klicken für Vorschau`}
+                                onClick={() => setColorViewerIndex(i)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    setColorViewerIndex(i);
+                                  }
+                                }}
                               >
                                 <span className="color-box" style={{ backgroundColor: c.hex }} />
                                 {c.name && <span className="color-label">{c.name}</span>}
@@ -315,6 +326,13 @@ export function RecordDetail() {
             setPaymentOpen(false);
             reload();
           }}
+        />
+      )}
+      {colorViewerIndex !== null && Array.isArray(data.colors) && data.colors.length > 0 && (
+        <FactionColorViewer
+          colors={data.colors as { id?: string; name: string; hex: string }[]}
+          initial={colorViewerIndex}
+          onClose={() => setColorViewerIndex(null)}
         />
       )}
     </>

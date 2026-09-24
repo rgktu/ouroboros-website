@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Plus, Pencil, Trash2 } from 'lucide-react';
-import type { RecordData, PageData } from '../../../shared/resources';
+import { Plus, Pencil, Trash2, FileText } from 'lucide-react';
+import type { RecordData, PageData, Attachment } from '../../../shared/resources';
 import { useQuery } from '../hooks/useQuery';
 import { useToast } from '../context/Toast';
 import { api, post, patch } from '../services/api';
 import { Confirm, Empty, ErrorState, Modal, Pagination, Skeleton, Spinner } from './UI';
+import { ImageViewer } from './ImageViewer';
 
 export function FactionMembersSection({
   factionId,
@@ -17,6 +18,8 @@ export function FactionMembersSection({
   const [createOpen, setCreateOpen] = useState(false);
   const [editMember, setEditMember] = useState<RecordData | null>(null);
   const [deleteMember, setDeleteMember] = useState<RecordData | null>(null);
+  const [viewerImages, setViewerImages] = useState<Attachment[] | null>(null);
+  const [viewerIndex, setViewerIndex] = useState(0);
   const [busy, setBusy] = useState(false);
   const notify = useToast();
 
@@ -72,6 +75,7 @@ export function FactionMembersSection({
                 <th>Nachname</th>
                 <th>Telefonnummer</th>
                 <th>Rang</th>
+                <th>Dokument</th>
                 <th>Notiz</th>
                 {manage && <th className="actions-header">Aktionen</th>}
               </tr>
@@ -80,6 +84,10 @@ export function FactionMembersSection({
               {data.items.map((m) => {
                 const phoneText = m.phone ? String(m.phone) : 'Nicht bekannt';
                 const rankText = m.rank ? String(m.rank) : 'Nicht bekannt';
+                const attachments = (m._attachments as Attachment[] | undefined) ?? [];
+                const imageAttachments = attachments.filter((a) => a.mimeType.startsWith('image/'));
+                const pdfAttachments = attachments.filter((a) => a.mimeType === 'application/pdf');
+
                 return (
                   <tr key={m.id}>
                     <td className="bold">{String(m.firstName || '—')}</td>
@@ -89,6 +97,42 @@ export function FactionMembersSection({
                     </td>
                     <td>
                       <span className={!m.rank ? 'muted italic' : ''}>{rankText}</span>
+                    </td>
+                    <td>
+                      {attachments.length > 0 ? (
+                        <div className="member-document-actions" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                          {imageAttachments.length > 0 && (
+                            <button
+                              type="button"
+                              className="text-link"
+                              style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}
+                              onClick={() => {
+                                setViewerImages(imageAttachments);
+                                setViewerIndex(0);
+                              }}
+                              title="Personalausweis / Dokument ansehen"
+                            >
+                              <FileText size={14} />
+                              Personalausweis / Dokument ansehen
+                            </button>
+                          )}
+                          {pdfAttachments.map((pdf) => (
+                            <a
+                              key={pdf.id}
+                              className="text-link"
+                              href={`/api/attachments/${pdf.id}/file`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={`${pdf.originalName} ansehen / herunterladen`}
+                            >
+                              <FileText size={14} />
+                              {imageAttachments.length === 0 ? 'Personalausweis / Dokument ansehen' : pdf.originalName}
+                            </a>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="muted italic">Kein Dokument</span>
+                      )}
                     </td>
                     <td>{m.notes ? String(m.notes) : '—'}</td>
                     {manage && (
@@ -137,6 +181,14 @@ export function FactionMembersSection({
         />
       )}
 
+      {viewerImages && (
+        <ImageViewer
+          images={viewerImages}
+          initial={viewerIndex}
+          onClose={() => setViewerImages(null)}
+        />
+      )}
+
       {deleteMember && (
         <Confirm
           title="Mitglied entfernen?"
@@ -166,6 +218,10 @@ function MemberModal({
   const [phone, setPhone] = useState(String(member?.phone ?? ''));
   const [rank, setRank] = useState(String(member?.rank ?? ''));
   const [notes, setNotes] = useState(String(member?.notes ?? ''));
+  const [file, setFile] = useState<File | null>(null);
+  const [existingAttachments, setExistingAttachments] = useState<Attachment[]>(
+    (member?._attachments as Attachment[]) ?? [],
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const notify = useToast();
@@ -177,6 +233,10 @@ function MemberModal({
     setError('');
 
     try {
+      if (file && file.size > 10 * 1024 * 1024) {
+        throw new Error('Höchstens 10 MB pro Datei.');
+      }
+
       const payload = {
         factionId,
         firstName,
@@ -186,13 +246,22 @@ function MemberModal({
         notes: notes.trim() || undefined,
       };
 
+      let targetId = member?.id;
       if (member) {
         await patch(`/faction-members/${member.id}`, payload);
         notify('Mitglied aktualisiert.');
       } else {
-        await post('/faction-members', payload);
+        const created = await post<{ id: string }>('/faction-members', payload);
+        targetId = created.id;
         notify('Mitglied hinzugefügt.');
       }
+
+      if (file && targetId) {
+        const body = new FormData();
+        body.append('file', file);
+        await api(`/attachments/faction-members/${targetId}`, { method: 'POST', body });
+      }
+
       onSaved();
     } catch (err) {
       setError((err as Error).message);
@@ -267,6 +336,47 @@ function MemberModal({
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Zusätzliche Anmerkungen..."
             />
+          </div>
+
+          <div className="form-field full">
+            <label htmlFor="member-document">Personalausweis / Dokument (optional)</label>
+            {existingAttachments.length > 0 && (
+              <div className="existing-attachments-list">
+                {existingAttachments.map((att) => (
+                  <div key={att.id} className="existing-attachment-item">
+                    <div className="existing-attachment-info">
+                      <FileText size={16} className="gold-text" />
+                      <span>{att.originalName}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label="Dokument entfernen"
+                      onClick={async () => {
+                        try {
+                          await api(`/attachments/${att.id}`, { method: 'DELETE' });
+                          setExistingAttachments((prev) => prev.filter((a) => a.id !== att.id));
+                          notify('Dokument entfernt.');
+                        } catch (err) {
+                          notify((err as Error).message, true);
+                        }
+                      }}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <input
+              id="member-document"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,application/pdf"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            />
+            <small className="muted" style={{ display: 'block', marginTop: '4px' }}>
+              JPEG, PNG, WEBP oder PDF · Max. 10 MB
+            </small>
           </div>
         </div>
 

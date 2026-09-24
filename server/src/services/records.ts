@@ -97,13 +97,15 @@ export async function decorate(
         entityType: resource.key,
         entityId: { in: results.map((r) => r.id) },
         deletedAt: null,
-        mimeType: { startsWith: 'image/' },
       },
       orderBy: { createdAt: 'asc' },
-      select: { id: true, entityId: true },
+      select: { id: true, originalName: true, mimeType: true, size: true, entityId: true },
     });
-    for (const row of results)
-      row._cover = attachments.find((a) => a.entityId === row.id)?.id ?? null;
+    for (const row of results) {
+      const list = attachments.filter((a) => a.entityId === row.id);
+      (row as Record<string, unknown>)._attachments = list;
+      (row as Record<string, unknown>)._cover = list.find((a) => a.mimeType.startsWith('image/'))?.id ?? null;
+    }
   }
   if (resource.key === 'factions' && results.length) {
     const factionIds = results.map((row) => row.id);
@@ -172,9 +174,12 @@ export async function listRecords(resource: Resource, input: unknown, actor: Ses
     listQuerySchema.parse(input);
   const where: Record<string, unknown> = { deletedAt: null };
   if (q) {
-    const fields = resource.fields
-      .filter((f) => ['text', 'phone', 'textarea'].includes(f.kind))
-      .map((f) => f.key);
+    const fields = [
+      'name',
+      ...resource.fields
+        .filter((f) => ['text', 'phone', 'textarea'].includes(f.kind))
+        .map((f) => f.key),
+    ];
     where.OR = [...new Set(fields)].map((key) => ({ [key]: { contains: q, mode: 'insensitive' } }));
   }
   for (const [key, value] of Object.entries(filters))

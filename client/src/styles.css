@@ -3540,4 +3540,128 @@ label {
   margin: 0;
 }
 
+/* Faction Detail Grid Row Alignment (Requirement 2) */
+.detail-grid.faction-detail-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 1000px) {
+  .detail-grid.faction-detail-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .detail-grid.faction-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Clickable Faction Swatch Items (Requirement 1) */
+.faction-color-swatch-item.clickable {
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.faction-color-swatch-item.clickable:hover {
+  transform: translateY(-1px);
+  border-color: var(--gold);
+  box-shadow: 0 2px 8px rgba(198, 170, 112, 0.2);
+}
+
+/* Faction Color Viewer Modal Dialog */
+.color-viewer-dialog {
+  padding: 0;
+  border: 1px solid var(--gold);
+  border-radius: 12px;
+  background: #141414;
+  color: #eeeae2;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8), 0 0 20px rgba(198, 170, 112, 0.15);
+  max-width: 420px;
+  width: 90vw;
+  overflow: hidden;
+}
+.color-viewer-dialog::backdrop {
+  background: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(4px);
+}
+.color-viewer-card {
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.color-viewer-header {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 18px;
+}
+.color-viewer-counter {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--gold);
+  letter-spacing: 1px;
+}
+.color-viewer-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  margin-bottom: 22px;
+}
+.color-viewer-box {
+  width: 220px;
+  height: 220px;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.5), 0 8px 24px rgba(0, 0, 0, 0.6);
+  transition: background-color 0.2s ease-in-out;
+}
+.color-viewer-info {
+  text-align: center;
+}
+.color-viewer-title {
+  font-size: 18px;
+  font-weight: 650;
+  color: #f0ece1;
+  margin-bottom: 4px;
+}
+.color-viewer-hex {
+  font-family: monospace;
+  font-size: 13px;
+  color: var(--gold-bright);
+  letter-spacing: 1px;
+}
+.color-viewer-navigation {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  gap: 12px;
+}
+.color-viewer-navigation .button {
+  flex: 1;
+}
+
+/* Member Document Attachments List */
+.existing-attachments-list {
+  margin-bottom: 10px;
+}
+.existing-attachment-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: #1a1a1a;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  margin-top: 6px;
+}
+.existing-attachment-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+
 
