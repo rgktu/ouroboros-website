@@ -54,6 +54,7 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
     desktopNotificationsEnabled: true,
     notificationSoundEnabled: true,
     notificationSound: 'standard',
+    notificationSoundVolume: 80,
     messageNotificationsEnabled: true,
     sanctionNotificationsEnabled: true,
   };
@@ -105,7 +106,7 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
         const prefs = preferencesRef.current;
         // Sound
         if (prefs.notificationSoundEnabled && audio.current) {
-          playNotificationTone(audio.current, prefs.notificationSound);
+          playNotificationTone(audio.current, prefs.notificationSound, prefs.notificationSoundVolume);
         }
 
         const channelTarget = `/messages/${event.kind === 'DIRECT' ? event.channelId : event.channelKey.toLowerCase()}`;
@@ -211,6 +212,7 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
             desktopNotificationsEnabled: p.desktopNotificationsEnabled ?? true,
             notificationSoundEnabled: p.notificationSoundEnabled ?? p.messageSound ?? true,
             notificationSound: p.notificationSound ?? 'standard',
+            notificationSoundVolume: p.notificationSoundVolume ?? 80,
             messageNotificationsEnabled: p.messageNotificationsEnabled ?? true,
             sanctionNotificationsEnabled: p.sanctionNotificationsEnabled ?? true,
           });
@@ -249,6 +251,7 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
         desktopNotificationsEnabled: saved.desktopNotificationsEnabled ?? next.desktopNotificationsEnabled,
         notificationSoundEnabled: saved.notificationSoundEnabled ?? next.notificationSoundEnabled,
         notificationSound: saved.notificationSound ?? next.notificationSound,
+        notificationSoundVolume: saved.notificationSoundVolume ?? next.notificationSoundVolume,
         messageNotificationsEnabled: saved.messageNotificationsEnabled ?? next.messageNotificationsEnabled,
         sanctionNotificationsEnabled: saved.sanctionNotificationsEnabled ?? next.sanctionNotificationsEnabled,
       });

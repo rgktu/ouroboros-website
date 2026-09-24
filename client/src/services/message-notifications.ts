@@ -7,6 +7,7 @@ export interface UserNotificationPreferences {
   desktopNotificationsEnabled: boolean;
   notificationSoundEnabled: boolean;
   notificationSound: NotificationSoundType;
+  notificationSoundVolume: number;
   messageNotificationsEnabled: boolean;
   sanctionNotificationsEnabled: boolean;
 }
@@ -37,11 +38,19 @@ export function notificationTitle(event: ChatEvent) {
 export function playNotificationTone(
   context: AudioContext,
   sound: NotificationSoundType = 'standard',
+  volumePercent = 80,
 ) {
+  if (volumePercent <= 0) return;
   if ((context.state as string) !== 'running') {
     void context.resume().catch(() => {});
     if ((context.state as string) !== 'running') return;
   }
+
+  // Master volume scaling: baseline gain was ~0.035, now scale up to ~0.35 at 100% so it is comfortably loud.
+  const volumeMultiplier = Math.max(0, Math.min(100, volumePercent)) / 100;
+  const masterGain = context.createGain();
+  masterGain.gain.setValueAtTime(volumeMultiplier * 3.5, context.currentTime);
+  masterGain.connect(context.destination);
 
   const now = context.currentTime;
 
@@ -65,7 +74,7 @@ export function playNotificationTone(
 
       osc1.connect(gain);
       osc2.connect(gain);
-      gain.connect(context.destination);
+      gain.connect(masterGain);
 
       osc1.start(now);
       osc1.stop(now + 0.12);
@@ -76,6 +85,7 @@ export function playNotificationTone(
         osc1.disconnect();
         osc2.disconnect();
         gain.disconnect();
+        masterGain.disconnect();
       };
       break;
     }
@@ -97,7 +107,7 @@ export function playNotificationTone(
 
       osc1.connect(gain);
       osc2.connect(gain);
-      gain.connect(context.destination);
+      gain.connect(masterGain);
 
       osc1.start(now);
       osc1.stop(now + 0.46);
@@ -108,6 +118,7 @@ export function playNotificationTone(
         osc1.disconnect();
         osc2.disconnect();
         gain.disconnect();
+        masterGain.disconnect();
       };
       break;
     }
@@ -125,12 +136,13 @@ export function playNotificationTone(
       gain.gain.exponentialRampToValueAtTime(0.04, now + 0.01);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
 
-      osc.connect(gain).connect(context.destination);
+      osc.connect(gain).connect(masterGain);
       osc.start(now);
       osc.stop(now + 0.09);
       osc.onended = () => {
         osc.disconnect();
         gain.disconnect();
+        masterGain.disconnect();
       };
       break;
     }
@@ -153,13 +165,14 @@ export function playNotificationTone(
       gain.gain.exponentialRampToValueAtTime(0.025, now + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
 
-      osc.connect(filter).connect(gain).connect(context.destination);
+      osc.connect(filter).connect(gain).connect(masterGain);
       osc.start(now);
       osc.stop(now + 0.17);
       osc.onended = () => {
         osc.disconnect();
         filter.disconnect();
         gain.disconnect();
+        masterGain.disconnect();
       };
       break;
     }
@@ -175,12 +188,13 @@ export function playNotificationTone(
       gain.gain.setValueAtTime(0.0001, now);
       gain.gain.exponentialRampToValueAtTime(0.035, now + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
-      oscillator.connect(gain).connect(context.destination);
+      oscillator.connect(gain).connect(masterGain);
       oscillator.start(now);
       oscillator.stop(now + 0.23);
       oscillator.onended = () => {
         oscillator.disconnect();
         gain.disconnect();
+        masterGain.disconnect();
       };
       break;
     }
@@ -191,13 +205,13 @@ export function playNotificationTone(
 export const playMessageTone = (context: AudioContext) => playNotificationTone(context, 'standard');
 
 let previewAudioContext: AudioContext | null = null;
-export function previewSound(sound: NotificationSoundType) {
+export function previewSound(sound: NotificationSoundType, volumePercent = 80) {
   if (!previewAudioContext && 'AudioContext' in window) {
     previewAudioContext = new AudioContext();
   }
   if (!previewAudioContext) return;
   void previewAudioContext.resume().then(() => {
-    if (previewAudioContext) playNotificationTone(previewAudioContext, sound);
+    if (previewAudioContext) playNotificationTone(previewAudioContext, sound, volumePercent);
   });
 }
 

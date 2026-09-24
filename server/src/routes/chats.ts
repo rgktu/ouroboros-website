@@ -28,6 +28,7 @@ chatsRouter.get('/preferences', async (req, res) => {
       desktopNotificationsEnabled: true,
       notificationSoundEnabled: true,
       notificationSound: true,
+      notificationSoundVolume: true,
       messageNotificationsEnabled: true,
       sanctionNotificationsEnabled: true,
     },
@@ -37,6 +38,7 @@ chatsRouter.get('/preferences', async (req, res) => {
     desktopNotificationsEnabled: user.desktopNotificationsEnabled,
     notificationSoundEnabled: user.notificationSoundEnabled,
     notificationSound: user.notificationSound,
+    notificationSoundVolume: user.notificationSoundVolume ?? 80,
     messageNotificationsEnabled: user.messageNotificationsEnabled,
     sanctionNotificationsEnabled: user.sanctionNotificationsEnabled,
   });
@@ -47,6 +49,7 @@ chatsRouter.patch('/preferences', async (req, res) => {
     desktopNotificationsEnabled: z.boolean().optional(),
     notificationSoundEnabled: z.boolean().optional(),
     notificationSound: z.enum(['standard', 'soft', 'bell', 'minimal', 'digital']).optional(),
+    notificationSoundVolume: z.coerce.number().int().min(0).max(100).optional(),
     messageNotificationsEnabled: z.boolean().optional(),
     sanctionNotificationsEnabled: z.boolean().optional(),
   }).strict();
@@ -56,6 +59,7 @@ chatsRouter.patch('/preferences', async (req, res) => {
     desktopNotificationsEnabled?: boolean;
     notificationSoundEnabled?: boolean;
     notificationSound?: string;
+    notificationSoundVolume?: number;
     messageNotificationsEnabled?: boolean;
     sanctionNotificationsEnabled?: boolean;
   } = { ...input };
@@ -75,6 +79,7 @@ chatsRouter.patch('/preferences', async (req, res) => {
       desktopNotificationsEnabled: true,
       notificationSoundEnabled: true,
       notificationSound: true,
+      notificationSoundVolume: true,
       messageNotificationsEnabled: true,
       sanctionNotificationsEnabled: true,
     },

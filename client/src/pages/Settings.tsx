@@ -144,42 +144,83 @@ export function SettingsPage() {
               </small>
 
               {preferences.notificationSoundEnabled && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 14, flexWrap: 'wrap' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span style={{ fontSize: 12, color: 'var(--gold-bright)' }}>Sound-Auswahl:</span>
-                    <select
-                      value={preferences.notificationSound}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 14 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span style={{ fontSize: 12, color: 'var(--gold-bright)' }}>Sound:</span>
+                      <select
+                        value={preferences.notificationSound}
+                        disabled={prefsSaving}
+                        style={{
+                          background: '#1a1a1a',
+                          border: '1px solid var(--line)',
+                          color: '#fff',
+                          borderRadius: 6,
+                          padding: '6px 12px',
+                          fontSize: 12,
+                        }}
+                        onChange={(e) =>
+                          void updatePreferences({
+                            notificationSound: e.target.value as NotificationSoundType,
+                          })
+                        }
+                      >
+                        <option value="standard">Standard</option>
+                        <option value="soft">Sanft</option>
+                        <option value="bell">Glocke</option>
+                        <option value="minimal">Minimal</option>
+                        <option value="digital">Digital</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Volume Slider */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxWidth: 360 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: 12, color: 'var(--gold-bright)' }}>Lautstärke</span>
+                      <strong style={{ fontSize: 12, color: 'var(--gold)' }}>
+                        {preferences.notificationSoundVolume ?? 80} %
+                      </strong>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={1}
+                      value={preferences.notificationSoundVolume ?? 80}
                       disabled={prefsSaving}
                       style={{
-                        background: '#1a1a1a',
-                        border: '1px solid var(--line)',
-                        color: '#fff',
-                        borderRadius: 6,
-                        padding: '6px 12px',
-                        fontSize: 12,
+                        accentColor: 'var(--gold)',
+                        cursor: 'pointer',
+                        width: '100%',
+                        height: 6,
+                        borderRadius: 3,
+                        background: '#2a2a2a',
                       }}
                       onChange={(e) =>
                         void updatePreferences({
-                          notificationSound: e.target.value as NotificationSoundType,
+                          notificationSoundVolume: Number(e.target.value),
                         })
                       }
-                    >
-                      <option value="standard">Standard</option>
-                      <option value="soft">Sanft</option>
-                      <option value="bell">Glocke</option>
-                      <option value="minimal">Minimal</option>
-                      <option value="digital">Digital</option>
-                    </select>
+                    />
                   </div>
-                  <button
-                    type="button"
-                    className="button secondary"
-                    style={{ minHeight: 32, padding: '6px 12px', fontSize: 11 }}
-                    onClick={() => previewSound(preferences.notificationSound)}
-                  >
-                    <Volume2 size={13} />
-                    Sound testen
-                  </button>
+
+                  <div>
+                    <button
+                      type="button"
+                      className="button secondary"
+                      style={{ minHeight: 32, padding: '6px 14px', fontSize: 11 }}
+                      onClick={() =>
+                        previewSound(
+                          preferences.notificationSound,
+                          preferences.notificationSoundVolume ?? 80,
+                        )
+                      }
+                    >
+                      <Volume2 size={13} />
+                      Sound testen
+                    </button>
+                  </div>
                 </div>
               )}
             </div>

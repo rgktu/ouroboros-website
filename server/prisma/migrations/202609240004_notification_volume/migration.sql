@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "User" ADD COLUMN IF NOT EXISTS "notificationSoundVolume" INTEGER NOT NULL DEFAULT 80;

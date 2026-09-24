@@ -75,7 +75,7 @@ export function PersonalSanctionsProvider({ children }: { children: ReactNode })
           // Sound
           if (preferences.notificationSoundEnabled) {
             if (!audio.current && 'AudioContext' in window) audio.current = new AudioContext();
-            if (audio.current) playNotificationTone(audio.current, preferences.notificationSound);
+            if (audio.current) playNotificationTone(audio.current, preferences.notificationSound, preferences.notificationSoundVolume);
           }
 
           // App-internal toast popup (bottom-right)
