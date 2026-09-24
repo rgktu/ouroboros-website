@@ -480,6 +480,39 @@ const resourceDefinitions: Resource[] = [
       note,
     ],
   },
+  {
+    key: 'faction-members',
+    model: 'FactionMember',
+    label: 'Fraktionsmitglieder',
+    singular: 'Fraktionsmitglied',
+    group: 'leadership',
+    description: 'Bekannte Mitglieder der Fraktion.',
+    hidden: true,
+    fields: [
+      text('firstName', 'Vorname', true),
+      text('lastName', 'Nachname', true),
+      faction(),
+      phone,
+      text('rank', 'Rang'),
+      note,
+    ],
+  },
+  {
+    key: 'faction-clothing',
+    model: 'FactionClothing',
+    label: 'Kleidung',
+    singular: 'Kleidungsstück',
+    group: 'leadership',
+    description: 'Kleidung der Fraktion.',
+    images: true,
+    hidden: true,
+    fields: [
+      text('name', 'Bezeichnung', true),
+      faction(),
+      long('description', 'Beschreibung / Notiz'),
+      note,
+    ],
+  },
 ];
 // Retain legacy model definitions for schema tooling; they are no longer application resources.
 export const retiredResources = resourceDefinitions.filter((r) => ['route-rules', 'clothing'].includes(r.key));

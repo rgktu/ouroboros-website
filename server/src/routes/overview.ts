@@ -156,21 +156,33 @@ overviewRouter.get('/search', requirePermission('search.view'), async (req, res)
   for (const resource of resources.filter(
     (r) => r.group !== 'info' && can(req.user!, `${r.key}.view`),
   )) {
+    const isFactionMember = resource.key === 'faction-members';
     const fields = resource.fields
       .filter((f) => ['text', 'textarea', 'phone'].includes(f.kind))
       .map((f) => f.key);
+    const searchableFields = [...new Set(isFactionMember ? fields : ['name', ...fields])];
     const items = await repository(resource).findMany({
       where: {
         deletedAt: null,
-        OR: [...new Set(['name', ...fields])].map((key) => ({
+        OR: searchableFields.map((key) => ({
           [key]: { contains: q, mode: 'insensitive' },
         })),
       },
-      select: { id: true, name: true },
+      select: isFactionMember
+        ? { id: true, firstName: true, lastName: true }
+        : { id: true, name: true },
       orderBy: { updatedAt: 'desc' },
       take: 5,
     });
-    results.push(...items.map((item) => ({ ...item, area: resource.key })));
+    results.push(
+      ...items.map((item: any) => ({
+        id: item.id,
+        name: isFactionMember
+          ? `${item.firstName ?? ''} ${item.lastName ?? ''}`.trim()
+          : item.name,
+        area: resource.key,
+      })),
+    );
   }
   res.json(results);
 });

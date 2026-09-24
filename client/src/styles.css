@@ -3317,3 +3317,113 @@ label {
   .messenger-content .chat-compose-actions .button { padding: 7px; font-size: 11px; }
 }
 @media (max-width: 700px) { .todo-item { flex-wrap: wrap; } .todo-content { min-width: 150px; } }
+
+/* Faction Colors & Clothing */
+.faction-color-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+.faction-color-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #181818;
+  border: 1px solid var(--line);
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 11px;
+}
+.color-swatch {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  flex-shrink: 0;
+}
+.color-name {
+  color: #e2e1d0;
+  font-weight: 500;
+}
+.color-hex {
+  color: var(--muted);
+  font-size: 10px;
+  font-family: monospace;
+}
+
+.faction-colors-editor {
+  margin-top: 16px;
+}
+.colors-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.color-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.color-picker-input {
+  width: 40px;
+  height: 38px;
+  padding: 2px;
+  border-radius: 6px;
+  border: 1px solid #363636;
+  background: #141414;
+  cursor: pointer;
+}
+.color-name-input {
+  flex: 2;
+  min-width: 0;
+}
+.color-hex-input {
+  flex: 1;
+  min-width: 80px;
+  font-family: monospace;
+}
+
+.clothing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 20px;
+}
+.clothing-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 0;
+}
+.clothing-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.clothing-card-header h3 {
+  font-size: 16px;
+  color: #e2e1d0;
+  margin: 0;
+}
+.clothing-description {
+  font-size: 12px;
+  color: #b7b7b7;
+  line-height: 1.6;
+  margin: 0;
+}
+.clothing-notes {
+  font-size: 11px;
+  margin: 0;
+}
+.clothing-attachments {
+  margin-top: 8px;
+}
+.clothing-attachments .panel {
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+}
+

@@ -640,9 +640,58 @@ model Faction {
   FactionBusiness_factionId    FactionBusiness[]    @relation("FactionBusiness_factionId")
   FactionInformation_factionId FactionInformation[] @relation("FactionInformation_factionId")
   FactionRoute_factionId       FactionRoute[]       @relation("FactionRoute_factionId")
+  FactionColor_factionId       FactionColor[]       @relation("FactionColor_factionId")
+  FactionMember_factionId      FactionMember[]      @relation("FactionMember_factionId")
+  FactionClothing_factionId    FactionClothing[]    @relation("FactionClothing_factionId")
 
   @@unique([name])
   @@index([status, deletedAt, createdAt])
+}
+
+model FactionColor {
+  id        String   @id @default(uuid()) @db.Uuid
+  factionId String   @db.Uuid
+  faction   Faction  @relation("FactionColor_factionId", fields: [factionId], references: [id], onDelete: Cascade)
+  name      String
+  hex       String
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([factionId])
+}
+
+model FactionMember {
+  id        String    @id @default(uuid()) @db.Uuid
+  factionId String    @db.Uuid
+  faction   Faction   @relation("FactionMember_factionId", fields: [factionId], references: [id], onDelete: Restrict)
+  firstName String
+  lastName  String
+  phone     String?
+  rank      String?
+  notes     String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  createdBy String?
+
+  @@index([factionId])
+  @@index([deletedAt, createdAt])
+}
+
+model FactionClothing {
+  id          String    @id @default(uuid()) @db.Uuid
+  factionId   String    @db.Uuid
+  faction     Faction   @relation("FactionClothing_factionId", fields: [factionId], references: [id], onDelete: Restrict)
+  name        String
+  description String?
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+  createdBy   String?
+
+  @@index([factionId])
+  @@index([deletedAt, createdAt])
 }
 
 model FactionLogo {

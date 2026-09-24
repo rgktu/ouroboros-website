@@ -29,6 +29,8 @@ import { fieldValue, RecordList } from '../components/RecordList';
 import { Attachments } from '../components/Attachments';
 import { MemberPermissions } from '../components/MemberPermissions';
 import { CompleteTaskButton } from '../components/CompleteTaskButton';
+import { FactionMembersSection } from '../components/FactionMembersSection';
+import { FactionClothingSection } from '../components/FactionClothingSection';
 
 export function RecordDetail() {
   const { resource: key, id } = useParams();
@@ -161,12 +163,22 @@ export function RecordDetail() {
         </div>
       ) : null}
       <div className="tabs" role="tablist" aria-label="Aktenbereiche">
-        {[
-          ['details', 'Übersicht'],
-          ...(links.length ? [['connections', 'Verbindungen']] : []),
-          ...(resource.images ? [['files', 'Bilder & Dokumente']] : []),
-          ['history', 'Verlauf'],
-        ].map(([value, label]) => (
+        {(key === 'factions'
+          ? [
+              ['details', 'Übersicht'],
+              ['members', 'Mitglieder'],
+              ...(links.length ? [['connections', 'Verbindungen']] : []),
+              ['clothing', 'Kleidung'],
+              ...(resource.images ? [['files', 'Bilder & Dokumente']] : []),
+              ['history', 'Verlauf'],
+            ]
+          : [
+              ['details', 'Übersicht'],
+              ...(links.length ? [['connections', 'Verbindungen']] : []),
+              ...(resource.images ? [['files', 'Bilder & Dokumente']] : []),
+              ['history', 'Verlauf'],
+            ]
+        ).map(([value, label]) => (
           <button
             key={value}
             role="tab"
@@ -207,6 +219,26 @@ export function RecordDetail() {
                   </dd>
                 </div>
               ))}
+            {key === 'factions' && (
+              <div className="full">
+                <dt>Fraktionsfarben</dt>
+                <dd>
+                  {Array.isArray(data.colors) && data.colors.length > 0 ? (
+                    <div className="faction-color-badges">
+                      {(data.colors as { id?: string; name: string; hex: string }[]).map((c, i) => (
+                        <div key={c.id || i} className="faction-color-badge">
+                          <span className="color-swatch" style={{ backgroundColor: c.hex }} />
+                          <span className="color-name">{c.name}</span>
+                          <span className="color-hex">{c.hex}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <span className="muted">Keine Farben angegeben</span>
+                  )}
+                </dd>
+              </div>
+            )}
             {data.receivedAt ? (
               <div>
                 <dt>Erhalten am</dt>
@@ -229,7 +261,9 @@ export function RecordDetail() {
         </section>
       )}
       {tab === 'details' && key === 'members' && can('accounts.manage') && <MemberPermissions userId={typeof data.userId === 'string' ? data.userId : null} />}
+      {tab === 'members' && key === 'factions' && <FactionMembersSection factionId={id!} manage={manage} />}
       {tab === 'connections' && links.map((link) => <Related key={link.resource.key} {...link} />)}
+      {tab === 'clothing' && key === 'factions' && <FactionClothingSection factionId={id!} manage={manage} />}
       {tab === 'files' && <Attachments entityType={key!} entityId={id!} manage={manage} />}{' '}
       {tab === 'history' && <EntityHistory resource={key!} id={id!} />}{' '}
       {edit && (

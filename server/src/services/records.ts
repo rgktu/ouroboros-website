@@ -107,7 +107,7 @@ export async function decorate(
   }
   if (resource.key === 'factions' && results.length) {
     const factionIds = results.map((row) => row.id);
-    const [contacts, information, logos] = await Promise.all([
+    const [contacts, information, logos, colors] = await Promise.all([
       db.factionContact.groupBy({
         by: ['factionId'],
         where: { factionId: { in: factionIds }, deletedAt: null },
@@ -122,8 +122,15 @@ export async function decorate(
         where: { factionId: { in: factionIds } },
         select: { id: true, factionId: true },
       }),
+      db.factionColor.findMany({
+        where: { factionId: { in: factionIds } },
+        orderBy: { position: 'asc' },
+        select: { id: true, factionId: true, name: true, hex: true },
+      }),
     ]);
     for (const row of results) row._logo = logos.find((logo) => logo.factionId === row.id)?.id ?? null;
+    for (const row of results)
+      row.colors = colors.filter((c) => c.factionId === row.id).map((c) => ({ id: c.id, name: c.name, hex: c.hex }));
     for (const row of results)
       row._counts = {
         contacts: contacts.find((c) => c.factionId === row.id)?._count._all ?? 0,
@@ -164,13 +171,12 @@ export async function listRecords(resource: Resource, input: unknown, actor: Ses
   const { page, pageSize, q, from, to, hasContact, hasBusiness, ...filters } =
     listQuerySchema.parse(input);
   const where: Record<string, unknown> = { deletedAt: null };
-  if (q)
-    where.OR = [
-      'name',
-      ...resource.fields
-        .filter((f) => ['text', 'phone', 'textarea'].includes(f.kind) && f.key !== 'name')
-        .map((f) => f.key),
-    ].map((key) => ({ [key]: { contains: q, mode: 'insensitive' } }));
+  if (q) {
+    const fields = resource.fields
+      .filter((f) => ['text', 'phone', 'textarea'].includes(f.kind))
+      .map((f) => f.key);
+    where.OR = [...new Set(fields)].map((key) => ({ [key]: { contains: q, mode: 'insensitive' } }));
+  }
   for (const [key, value] of Object.entries(filters))
     if (
       value !== undefined &&
@@ -370,6 +376,9 @@ async function applyBusinessRules(
     data.location = String(merged.postalCode);
   }
   if (!before && resource.key === 'info-concept') data.name = 'Konzept';
+  if (resource.key === 'faction-members') {
+    data.name = `${String(merged.firstName || '').trim()} ${String(merged.lastName || '').trim()}`.trim() || 'Mitglied';
+  }
 }
 const eventPrefixes: Record<string, string> = {
   routes: 'ROUTE',
@@ -377,6 +386,11 @@ const eventPrefixes: Record<string, string> = {
   civilians: 'CIVILIAN',
   factions: 'FACTION',
   'faction-information': 'FACTION_INFO',
+  'faction-contacts': 'FACTION_CONTACT',
+  'faction-businesses': 'FACTION_BUSINESS',
+  'faction-routes': 'FACTION_ROUTE',
+  'faction-members': 'FACTION_MEMBER',
+  'faction-clothing': 'FACTION_CLOTHING',
   sanctions: 'SANCTION',
   contributions: 'CONTRIBUTION',
   agreements: 'AGREEMENT',
@@ -390,7 +404,10 @@ export async function saveRecord(
   payment?: { amount?: number; note?: string },
 ) {
   demand(actor, `${resource.key}.manage`);
-  const parsed = resourceSchema(resource, Boolean(id)).parse(input);
+  const rawInput = input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
+  const colors = rawInput.colors;
+  const { colors: _, ...cleanInput } = rawInput;
+  const parsed = resourceSchema(resource, Boolean(id)).parse(cleanInput);
   return db.$transaction(async (tx) => {
     if (resource.key === 'contributions' && !id) {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(999812)`;
@@ -409,9 +426,33 @@ export async function saveRecord(
     }
     await validateReferences(resource, parsed, actor, tx, before);
     await applyBusinessRules(resource, parsed, actor, tx, before);
+    if (resource.key === 'faction-members') {
+      delete (parsed as Record<string, unknown>).name;
+    }
     const after = id
       ? await repository(resource, tx).update({ where: { id }, data: parsed })
       : await repository(resource, tx).create({ data: { ...parsed, createdBy: actor.id } });
+    if (resource.key === 'factions' && Array.isArray(colors)) {
+      const rawColors = colors as { name?: string; hex?: string }[];
+      const validColors = rawColors
+        .filter((c) => c && typeof c === 'object')
+        .map((c, i) => ({
+          name: String(c.name || '').trim() || 'Farbe',
+          hex: String(c.hex || '#000000').trim(),
+          position: i,
+        }));
+      await tx.factionColor.deleteMany({ where: { factionId: after.id } });
+      if (validColors.length > 0) {
+        await tx.factionColor.createMany({
+          data: validColors.map((c) => ({
+            factionId: after.id,
+            name: c.name,
+            hex: c.hex,
+            position: c.position,
+          })),
+        });
+      }
+    }
     if (resource.key === 'contributions') {
       const delta = new Prisma.Decimal(String(after.received)).minus(String(before?.received ?? 0));
       if (!delta.isZero())
@@ -437,12 +478,13 @@ export async function saveRecord(
       before?.status !== 'ERHALTEN'
     )
       action = 'CONTRIBUTION_RECEIVED';
+    const displayName = after.name ?? `${(after as any).firstName ?? ''} ${(after as any).lastName ?? ''}`.trim();
     await audit(tx, actor, {
       action,
       area: resource.key,
       entityType: resource.key,
       entityId: after.id,
-      description: `${resource.singular} „${after.name}“ ${id ? 'aktualisiert' : 'erstellt'}.`,
+      description: `${resource.singular} „${displayName}“ ${id ? 'aktualisiert' : 'erstellt'}.`,
       before,
       after: payment ? { ...after, paymentNote: payment.note ?? null } : after,
     });

@@ -1,4 +1,4 @@
-﻿import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import {
   permissionNames,
   ranks,
@@ -54,6 +54,8 @@ const groups = [
       'faction-businesses',
       'faction-information',
       'faction-routes',
+      'faction-members',
+      'faction-clothing',
       'users',
       'leadership-tasks',
       'decisions',

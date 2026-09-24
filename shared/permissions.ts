@@ -33,6 +33,8 @@ export const leadershipAreas = [
   'faction-businesses',
   'faction-information',
   'faction-routes',
+  'faction-members',
+  'faction-clothing',
   'leadership-tasks',
   'decisions',
   'meetings',

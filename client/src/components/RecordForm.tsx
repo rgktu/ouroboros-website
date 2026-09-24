@@ -14,6 +14,7 @@ import { wardenFormLayouts } from './wardenFormLayout';
 import { usePendingImages } from '../hooks/usePendingImages';
 import { Attachments } from './Attachments';
 import { FactionLogoEditor } from './FactionLogoEditor';
+import { FactionColorsEditor, type FactionColorItem } from './FactionColorsEditor';
 
 interface Option {
   id: string;
@@ -150,6 +151,9 @@ function StandardRecordForm({
   const [failure, setFailure] = useState('');
   const [expanded, setExpanded] = useState(false);
   const [logoChange, setLogoChange] = useState<File | null | undefined>();
+  const [colors, setColors] = useState<FactionColorItem[]>(() =>
+    Array.isArray(record?.colors) ? (record!.colors as FactionColorItem[]) : [],
+  );
   function close() {
     if (busy) return;
     if (persisted && saved.current) onSaved(saved.current);
@@ -193,9 +197,10 @@ function StandardRecordForm({
           ? formInput
           : resourceSchema(resource, Boolean(saved.current)).parse(formInput);
       setBusy(true);
+      const payload = resource.key === 'factions' ? { ...data, colors } : data;
       const result = saved.current
-        ? await patch<RecordData>(`/${resource.key}/${saved.current.id}`, data)
-        : await post<RecordData>(`/${resource.key}`, data);
+        ? await patch<RecordData>(`/${resource.key}/${saved.current.id}`, payload)
+        : await post<RecordData>(`/${resource.key}`, payload);
       saved.current = result;
       recordSaved = true;
       setPersisted(true);
@@ -336,13 +341,16 @@ function StandardRecordForm({
       <form onSubmit={submit}>
         <fieldset className="compact-form-fields" disabled={busy}>
           {resource.key === 'factions' && can('factions.manage') && (
-            <FactionLogoEditor
-              id={saved.current?.id ?? ''}
-              name={String(values.name ?? '')}
-              logo={typeof saved.current?._logo === 'string' ? saved.current._logo : null}
-              change={logoChange}
-              onChange={setLogoChange}
-            />
+            <>
+              <FactionLogoEditor
+                id={saved.current?.id ?? ''}
+                name={String(values.name ?? '')}
+                logo={typeof saved.current?._logo === 'string' ? saved.current._logo : null}
+                change={logoChange}
+                onChange={setLogoChange}
+              />
+              <FactionColorsEditor colors={colors} onChange={setColors} />
+            </>
           )}
           <div className="form-grid">
             {(layout
