@@ -17,6 +17,7 @@ import {
   notificationTitle,
   playNotificationTone,
   playMessageTone,
+  sendDesktopNotification,
   type NotificationSoundType,
   type UserNotificationPreferences,
 } from '../services/message-notifications';
@@ -126,27 +127,19 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
           });
         }
 
-        // Browser desktop notification
-        if (
-          prefs.desktopNotificationsEnabled &&
-          'Notification' in window &&
-          Notification.permission === 'granted' &&
-          (document.hidden || !document.hasFocus())
-        ) {
-          try {
-            const notification = new Notification(title, {
-              body: preview,
-              tag: event.id,
-              icon: logo,
-            });
-            notification.onclick = () => {
-              window.focus();
+        // Native desktop notification (Tauri native or Browser)
+        if (prefs.desktopNotificationsEnabled) {
+          void sendDesktopNotification({
+            title: 'OUROBOROS VERWALTUNG',
+            body: event.kind === 'DIRECT'
+              ? `Neue Nachricht von ${event.authorName}`
+              : `Neue Nachricht in #${event.name} von ${event.authorName}`,
+            tag: event.id,
+            icon: logo,
+            onClick: () => {
               navigateRef.current(channelTarget);
-              notification.close();
-            };
-          } catch {
-            /* Some mobile browsers expose Notification but only support service workers. */
-          }
+            },
+          });
         }
       }
     },

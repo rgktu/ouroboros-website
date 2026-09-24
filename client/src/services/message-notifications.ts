@@ -200,3 +200,99 @@ export function previewSound(sound: NotificationSoundType) {
     if (previewAudioContext) playNotificationTone(previewAudioContext, sound);
   });
 }
+
+// Environment detection: Check if running inside Tauri native desktop app
+export function isTauriEnv(): boolean {
+  if (typeof window === 'undefined') return false;
+  return Boolean(
+    '__TAURI_INTERNALS__' in window ||
+    '__TAURI__' in window ||
+    (window as unknown as { isTauri?: boolean }).isTauri,
+  );
+}
+
+export interface DesktopNotificationOptions {
+  title: string;
+  body?: string;
+  tag?: string;
+  icon?: string;
+  onClick?: () => void;
+}
+
+export async function sendDesktopNotification(options: DesktopNotificationOptions): Promise<void> {
+  // If running inside Tauri desktop app:
+  if (isTauriEnv()) {
+    try {
+      const win = window as unknown as {
+        __TAURI__?: {
+          notification?: {
+            isPermissionGranted?: () => Promise<boolean>;
+            requestPermission?: () => Promise<string>;
+            sendNotification?: (options: { title: string; body?: string }) => Promise<void>;
+          };
+          core?: {
+            invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
+          };
+        };
+      };
+
+      const tauriNotification = win.__TAURI__?.notification;
+      if (tauriNotification?.sendNotification) {
+        let granted = true;
+        if (tauriNotification.isPermissionGranted) {
+          granted = await tauriNotification.isPermissionGranted();
+          if (!granted && tauriNotification.requestPermission) {
+            const res = await tauriNotification.requestPermission();
+            granted = res === 'granted';
+          }
+        }
+        if (granted) {
+          await tauriNotification.sendNotification({
+            title: options.title,
+            body: options.body,
+          });
+          return;
+        }
+      } else if (win.__TAURI__?.core?.invoke) {
+        // Try invoking plugin notification command if exposed
+        try {
+          await win.__TAURI__.core.invoke('plugin:notification|notify', {
+            options: {
+              title: options.title,
+              body: options.body,
+            },
+          });
+          return;
+        } catch {
+          /* Fallback if invoke fails */
+        }
+      }
+    } catch {
+      /* Fallback to web notification if tauri call fails */
+    }
+  }
+
+  // Browser Notification API
+  if (
+    'Notification' in window &&
+    Notification.permission === 'granted' &&
+    (document.hidden || !document.hasFocus())
+  ) {
+    try {
+      const notification = new Notification(options.title, {
+        body: options.body,
+        tag: options.tag,
+        icon: options.icon,
+      });
+      if (options.onClick) {
+        notification.onclick = () => {
+          window.focus();
+          options.onClick?.();
+          notification.close();
+        };
+      }
+    } catch {
+      /* Mobile / unsupported environments */
+    }
+  }
+}

@@ -5,7 +5,7 @@ import { useQuery } from '../hooks/useQuery';
 import { useToast } from '../context/Toast';
 import { useMessenger } from '../context/Messenger';
 import { patch } from '../services/api';
-import { previewSound, type NotificationSoundType } from '../services/message-notifications';
+import { previewSound, isTauriEnv, type NotificationSoundType } from '../services/message-notifications';
 import { ErrorState, PageHeading, Skeleton, Spinner } from '../components/UI';
 
 export function SettingsPage() {
@@ -101,9 +101,11 @@ export function SettingsPage() {
                 Desktop-Benachrichtigungen
               </label>
               <small style={{ color: 'var(--muted)' }}>
-                Systemweite Browser-Benachrichtigungen bei neuen Nachrichten oder Sanktionen anzeigen.
+                {isTauriEnv()
+                  ? 'Native Windows-Benachrichtigungen bei neuen Nachrichten oder Sanktionen anzeigen.'
+                  : 'Systemweite Browser-Benachrichtigungen bei neuen Nachrichten oder Sanktionen anzeigen.'}
               </small>
-              {permissionState !== 'granted' && 'Notification' in window && (
+              {!isTauriEnv() && permissionState !== 'granted' && 'Notification' in window && (
                 <div style={{ marginTop: 10 }}>
                   <button
                     type="button"

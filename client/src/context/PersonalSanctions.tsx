@@ -7,6 +7,7 @@ import { useToast } from './Toast';
 import {
   claimNotification,
   playNotificationTone,
+  sendDesktopNotification,
 } from '../services/message-notifications';
 import { api } from '../services/api';
 import logo from '../assets/logo.webp';
@@ -92,27 +93,17 @@ export function PersonalSanctionsProvider({ children }: { children: ReactNode })
             });
           }
 
-          // Desktop notification
-          if (
-            preferences.desktopNotificationsEnabled &&
-            'Notification' in window &&
-            Notification.permission === 'granted' &&
-            (document.hidden || !document.hasFocus())
-          ) {
-            try {
-              const desktopNotif = new Notification('Neue Sanktion zugewiesen', {
-                body: 'Dir wurde eine neue persönliche Sanktion zugewiesen.',
-                tag: `sanction-${sanctionId}`,
-                icon: logo,
-              });
-              desktopNotif.onclick = () => {
-                window.focus();
+          // Native desktop notification (Tauri native or Browser)
+          if (preferences.desktopNotificationsEnabled) {
+            void sendDesktopNotification({
+              title: 'OUROBOROS VERWALTUNG',
+              body: 'Neue Sanktion: Dir wurde eine neue persönliche Sanktion zugewiesen.',
+              tag: `sanction-${sanctionId}`,
+              icon: logo,
+              onClick: () => {
                 navigateRef.current('/member-info/my-sanctions');
-                desktopNotif.close();
-              };
-            } catch {
-              /* ignore unsupported mobile browser desktop notifications */
-            }
+              },
+            });
           }
         })
         .catch(() => {});
