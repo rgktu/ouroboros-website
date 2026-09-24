@@ -34,7 +34,7 @@ export async function authorizeChat(
     where: {
       OR: [{ key: key.toUpperCase() }, ...(idSchema.safeParse(key).success ? [{ id: key }] : [])],
     },
-    include: { participants: { include: { user: { select: { id: true, status: true } } } } },
+    include: { participants: { where: { channel: { kind: 'DIRECT' } }, include: { user: { select: { id: true, status: true } } } } },
   });
   if (!channel) throw new AppError(404, 'NOT_FOUND', 'Chat nicht gefunden.');
   const allowed =

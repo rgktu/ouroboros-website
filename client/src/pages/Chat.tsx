@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { Send, Paperclip, Mic, Square, X } from 'lucide-react';
 import type {
   ChatSummary,
-  ChatMessageData as Message,
+  ChatMessageData,
   ChatMessages as Messages,
 } from '../../../shared/messenger';
 import {
@@ -19,6 +19,8 @@ import { api, ApiError, post } from '../services/api';
 import { useAudioRecorder } from '../hooks/useAudioRecorder';
 import { ImageViewer } from '../components/ImageViewer';
 import { Empty, ErrorState, PageHeading, Skeleton, dateTime } from '../components/UI';
+import { cachedData, storeQueryData } from '../services/query-cache';
+type Message = ChatMessageData & { pending?: boolean };
 
 const merge = (previous: Message[], next: Message[]) =>
   [...new Map([...previous, ...next].map((m) => [m.id, m])).values()].sort(
@@ -155,11 +157,15 @@ function ChatThread({ channel }: { channel: ChatSummary }) {
   const userId = user!.id;
   const messenger = useMessenger();
   const notify = useToast();
-  const [items, setItems] = useState<Message[]>([]);
-  const [before, setBefore] = useState<string | null>(null);
+  const cacheKey = `/chat-history/${channel.id}`;
+  const [cached] = useState(() =>
+    cachedData<{ items: Message[]; before: string | null }>(cacheKey),
+  );
+  const [items, setItems] = useState<Message[]>(cached?.items ?? []);
+  const [before, setBefore] = useState<string | null>(cached?.before ?? null);
   const [text, setText] = useState('');
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!cached);
   const [sending, setSending] = useState(false);
   const [olderBusy, setOlderBusy] = useState(false);
   const [blocked, setBlocked] = useState(false);
@@ -168,15 +174,33 @@ function ChatThread({ channel }: { channel: ChatSummary }) {
   const [view, setView] = useState<number | null>(null);
   const recorder = useAudioRecorder(setFile);
   const input = useRef<HTMLInputElement>(null);
+  const composer = useRef<HTMLTextAreaElement>(null);
+  const sendLock = useRef(false);
+  const mounted = useRef(true);
   const list = useRef<HTMLDivElement>(null);
-  const newest = useRef<string | null>(null);
+  const newest = useRef<string | null>(cached?.items.at(-1)?.id ?? null);
   const scroll = useRef<'bottom' | number | null>('bottom');
   const sync = useRef<() => Promise<void>>(async () => {});
   const lastRead = useRef<string | null>(null);
   const reading = useRef(false);
   const base = `/chats/${channel.id}/messages`;
   const latest = useRef<Message | undefined>(undefined);
-  latest.current = items.at(-1);
+  latest.current = items.filter((m) => !m.pending).at(-1);
+  useEffect(() => {
+    mounted.current = true;
+    if (window.matchMedia('(min-width: 721px)').matches) composer.current?.focus({ preventScroll: true });
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (loading || blocked) return;
+    const confirmed = items.filter((m) => !m.pending);
+    storeQueryData(cacheKey, {
+      items: confirmed.slice(-100),
+      before: confirmed.length > 100 ? confirmed.at(-100)!.id : before,
+    });
+  }, [items, before, cacheKey, loading, blocked]);
   const freshHandler = useRef(messenger.incoming);
   freshHandler.current = messenger.incoming;
   const images = items.flatMap((m) => (m.attachment?.kind === 'IMAGE' ? [m.attachment] : []));
@@ -227,7 +251,7 @@ function ChatThread({ channel }: { channel: ChatSummary }) {
   useEffect(() => {
     const controller = new AbortController();
     let busy = false;
-    let initialized = false;
+    let initialized = Boolean(cached);
     let timer: number;
     sync.current = async () => {
       if (busy || controller.signal.aborted) return;
@@ -258,7 +282,7 @@ function ChatThread({ channel }: { channel: ChatSummary }) {
                 })),
             );
           if (result.items.length) newest.current = result.items.at(-1)!.id;
-          setItems((previous) => merge(previous, result.items));
+          if (result.items.length) setItems((previous) => merge(previous, result.items));
           const more = initialized && result.hasMore;
           initialized = true;
           if (!more) break;
@@ -269,6 +293,7 @@ function ChatThread({ channel }: { channel: ChatSummary }) {
           setError((e as Error).message);
           if (e instanceof ApiError && [401, 403].includes(e.status)) {
             setItems([]);
+            storeQueryData(cacheKey, undefined);
             setBlocked(true);
           }
         }
@@ -302,6 +327,7 @@ function ChatThread({ channel }: { channel: ChatSummary }) {
     setOlderBusy(true);
     try {
       const result = await api<Messages>(`${base}?before=${before}`);
+      if (!mounted.current) return;
       const el = list.current;
       if (el) scroll.current = el.scrollHeight - el.scrollTop;
       setItems((previous) => merge(previous, result.items));
@@ -316,33 +342,67 @@ function ChatThread({ channel }: { channel: ChatSummary }) {
     event.preventDefault();
     if (
       (!text.trim() && !file) ||
-      sending ||
+      sendLock.current ||
       blocked ||
       recorder.recording ||
       recorder.requesting ||
       !channel.available
     )
       return;
+    sendLock.current = true;
     setSending(true);
+    const draft = text;
+    const attachment = file;
+    const temporaryId = `pending:${crypto.randomUUID()}`;
+    const temporary: Message = {
+      id: temporaryId,
+      channelId: channel.id,
+      sequence: Number.MAX_SAFE_INTEGER,
+      content: draft.trim() || (attachment ? attachment.name : ''),
+      pinned: false,
+      createdAt: new Date().toISOString(),
+      attachment: null,
+      pending: true,
+      author: {
+        id: userId,
+        icName: user!.icName,
+        rankId: user!.rank,
+        rank: { name: user!.rankName },
+      },
+    };
+    scroll.current = 'bottom';
+    setItems((previous) => [...previous, temporary]);
+    setText('');
+    setFile(null);
+    composer.current?.focus();
     try {
       let message: Message;
-      if (file) {
+      if (attachment) {
         const body = new FormData();
-        body.append('content', text);
-        body.append('file', file);
+        body.append('content', draft);
+        body.append('file', attachment);
         message = await api<Message>(base, { method: 'POST', body });
-      } else message = await post<Message>(base, { content: text });
+      } else message = await post<Message>(base, { content: draft });
+      if (!mounted.current) return;
       scroll.current = 'bottom';
-      setItems((previous) => merge(previous, [message]));
-      setText('');
-      setFile(null);
+      setItems((previous) =>
+        merge(
+          previous.filter((m) => m.id !== temporaryId),
+          [message],
+        ),
+      );
       setError('');
-      await sync.current();
-      await messenger.refresh();
+      void messenger.refresh().catch(() => {});
     } catch (e) {
       notify((e as Error).message, true);
+      if (!mounted.current) return;
+      setItems((previous) => previous.filter((m) => m.id !== temporaryId));
+      setText((current) => current && draft ? `${draft}\n${current}` : current || draft);
+      setFile(attachment);
     } finally {
+      sendLock.current = false;
       setSending(false);
+      composer.current?.focus();
     }
   }
   function select(selected: File | undefined) {
@@ -374,7 +434,11 @@ function ChatThread({ channel }: { channel: ChatSummary }) {
       <div
         className="chat-messages"
         ref={list}
-        onScroll={() => void read.current()}
+        onScroll={() => {
+          void read.current();
+          if (list.current && list.current.scrollTop < 40 && !loading && !scroll.current)
+            void older();
+        }}
         aria-label={`Nachrichten in ${channel.name}`}
         aria-busy={loading}
       >
@@ -383,7 +447,7 @@ function ChatThread({ channel }: { channel: ChatSummary }) {
             Ältere Nachrichten laden
           </button>
         )}
-        {loading ? (
+        {loading && !items.length ? (
           <Skeleton />
         ) : !items.length ? (
           <Empty
@@ -404,6 +468,11 @@ function ChatThread({ channel }: { channel: ChatSummary }) {
                 {m.author.rank.name} · Rang {m.author.rankId}
               </small>
               {m.pinned && <small className="message-pin">Gepinnt</small>}
+              {m.pending && (
+                <small className="message-pending" role="status">
+                  Wird gesendet …
+                </small>
+              )}
               {m.content && <p>{m.content}</p>}
               {m.attachment?.kind === 'IMAGE' && (
                 <button
@@ -440,17 +509,26 @@ function ChatThread({ channel }: { channel: ChatSummary }) {
         </p>
       )}
       <form className="chat-compose" onSubmit={send}>
-        <fieldset
-          disabled={sending || blocked || !channel.available}
-          className="compact-form-fields"
-        >
+        <fieldset disabled={blocked || !channel.available} className="compact-form-fields">
           <textarea
+            ref={composer}
             aria-label="Nachricht"
             placeholder="Nachricht schreiben …"
             value={text}
             maxLength={4000}
-            rows={3}
+            rows={2}
             onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (
+                e.key === 'Enter' &&
+                !e.shiftKey &&
+                !e.nativeEvent.isComposing &&
+                e.keyCode !== 229
+              ) {
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }
+            }}
           />
           {file && (
             <div className="chat-upload-preview">
@@ -477,7 +555,7 @@ function ChatThread({ channel }: { channel: ChatSummary }) {
               hidden
               accept={chatMediaAccept}
               aria-label="Chat-Anhang"
-              disabled={recorder.recording || recorder.requesting}
+              disabled={sending || recorder.recording || recorder.requesting}
               onChange={(e) => {
                 select(e.target.files?.[0]);
                 e.target.value = '';
@@ -486,7 +564,7 @@ function ChatThread({ channel }: { channel: ChatSummary }) {
             <button
               type="button"
               className="button secondary"
-              disabled={recorder.recording || recorder.requesting}
+              disabled={sending || recorder.recording || recorder.requesting}
               onClick={() => input.current?.click()}
             >
               <Paperclip size={16} />
@@ -496,7 +574,7 @@ function ChatThread({ channel }: { channel: ChatSummary }) {
               <button
                 type="button"
                 className="button secondary"
-                disabled={recorder.requesting}
+                disabled={sending || recorder.requesting}
                 onClick={() => (recorder.recording ? recorder.stop() : void recorder.start())}
               >
                 {recorder.recording ? <Square size={16} /> : <Mic size={16} />}

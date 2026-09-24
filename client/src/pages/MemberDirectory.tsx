@@ -6,6 +6,7 @@ import { post, queryString } from '../services/api';
 import { useToast } from '../context/Toast';
 import { useMessenger } from '../context/Messenger';
 import { useAuth } from '../context/Auth';
+import type { ChatSummary } from '../../../shared/messenger';
 import {
   Badge,
   Empty,
@@ -41,9 +42,10 @@ export function MemberDirectory() {
     if (busy) return;
     setBusy(id);
     try {
-      const chat = await post<{ id: string }>('/chats/direct', { memberId: id });
-      await messenger.refresh();
+      const chat = await post<{ id: string; channel: ChatSummary }>('/chats/direct', { memberId: id });
+      messenger.rememberChannel(chat.channel);
       navigate(`/messages/${chat.id}`);
+      void messenger.refresh().then(() => messenger.rememberChannel(chat.channel)).catch(() => {});
     } catch (e) {
       notify((e as Error).message, true);
       reload();

@@ -99,7 +99,7 @@ export function RouteForm({
         uploaded.current.add(image.key);
         setPending((previous) => previous.filter((item) => item.key !== image.key));
       }
-      const refreshed = await api<RecordData>(`/routes/${route.id}`);
+      const refreshed = pending.length ? await api<RecordData>(`/routes/${route.id}`) : route;
       notify('Route wurde gespeichert.');
       onSaved(refreshed);
     } catch (e) {

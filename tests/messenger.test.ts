@@ -232,7 +232,12 @@ for (const channel of ['general', 'management', 'leadership', 'direct'])
       expect(sent.body).toMatchObject({ content: 'Text mit Medium', attachment: { kind } });
       expect(sent.body.attachment.filename).toBeUndefined();
       const url = `/api/chats/attachments/${sent.body.attachment.id}/file`;
-      expect((await actors[rank].agent.get(url)).status).toBe(200);
+      const first = await actors[rank].agent.get(url);
+      expect(first.status).toBe(200);
+      expect(first.headers['cache-control']).toBe('private, no-cache');
+      expect((await actors[rank].agent.get(url).set('If-None-Match', first.headers.etag)).status).toBe(304);
+      expect((await request(app).get(url).set('If-None-Match', first.headers.etag)).status).toBe(401);
+      if (channel === 'direct') expect((await actors[12].agent.get(url).set('If-None-Match', first.headers.etag)).status).toBe(403);
       expect((await actors[rank].agent.get(url).set('Range', 'bytes=0-15')).status).toBe(206);
       expect((await actors[rank].agent.get(url).set('Range', 'bytes=999999999-')).status).toBe(416);
       expect((await request(app).get(url)).status).toBe(401);

@@ -8,6 +8,7 @@ import { AppError } from '../utils/errors.js';
 import { findRecord } from '../services/records.js';
 import { storage } from '../services/storage.js';
 import { audit } from '../services/audit.js';
+import { mediaNotModified } from '../services/media-cache.js';
 import { upload, prepareUpload } from '../services/upload.js';
 
 export const attachmentsRouter = Router();
@@ -89,9 +90,9 @@ attachmentsRouter.get('/:id/file', async (req, res) => {
   if (!attachment || !resourceMap[attachment.entityType]?.images) throw new AppError(404, 'NOT_FOUND', 'Datei nicht gefunden.');
   demand(req.user!, `${attachment.entityType}.view`);
   await findRecord(resourceMap[attachment.entityType], attachment.entityId);
+  if (mediaNotModified(req, res, attachment.id)) return;
   const file = await storage.get(attachment.filename);
   res.setHeader('Content-Type', attachment.mimeType);
-  res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader(
     'Content-Disposition',
     `${attachment.mimeType === 'application/pdf' ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(attachment.originalName)}`,

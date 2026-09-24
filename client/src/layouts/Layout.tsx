@@ -20,11 +20,13 @@ import {
 import { mainResources } from '../../../shared/resources';
 import { useAuth } from '../context/Auth';
 import { useToast } from '../context/Toast';
-import logo from '../assets/logo.png';
+import logo from '../assets/logo.webp';
 import { chatChannels, canChat } from '../../../shared/chats';
 import { infoSections } from '../pages/MemberInfo';
 import { useMessenger } from '../context/Messenger';
 import { usePersonalSanctions } from '../context/PersonalSanctions';
+import { fetchQuery } from '../services/query-cache';
+import { api } from '../services/api';
 
 export function Layout() {
   const messenger = useMessenger();
@@ -33,6 +35,16 @@ export function Layout() {
   const notify = useToast();
   const navigate = useNavigate();
   const location = useLocation();
+  function prefetch(target: EventTarget) {
+    const link = (target as HTMLElement).closest<HTMLAnchorElement>('a[href]');
+    if (!link || link.origin !== window.location.origin) return;
+    const path = link.pathname;
+    const resource = mainResources.find(r => path === `/${r.key}`);
+    const query = resource && resource.key !== 'contributions' && can(`${resource.key}.view`)
+      ? `${path}?page=1` : path === '/' && can('home.view') ? '/dashboard'
+      : ['/warden', '/money', '/leadership'].includes(path) && can(`${path.slice(1)}.view`) ? `/dashboard?area=${path.slice(1)}` : null;
+    if (query) void fetchQuery(query, signal => api(query, { signal }));
+  }
   const [mobile, setMobile] = useState(false);
   const [search, setSearch] = useState('');
   const currentGroup = location.pathname.startsWith('/member-info')
@@ -75,7 +87,7 @@ export function Layout() {
           <X />
         </button>
         <div className="sidebar-rule" />
-        <nav aria-label="Hauptnavigation">
+        <nav aria-label="Hauptnavigation" onPointerOver={e => prefetch(e.target)} onFocus={e => prefetch(e.target)}>
           <span className="nav-caption">ÜBERBLICK</span>
           {can('home.view') && <NavLink to="/" end className="nav-item" onClick={() => setMobile(false)}>
             <LayoutDashboard size={19} />
@@ -250,7 +262,7 @@ export function Layout() {
             <i /> Zugang aktiv
           </span>
         </header>
-        <main className="main-content" id="main-content">
+        <main className={`main-content ${currentGroup === 'messages' ? 'messenger-content' : ''}`} id="main-content">
           <Outlet />
         </main>
         <footer className="workspace-footer">

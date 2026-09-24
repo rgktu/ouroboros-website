@@ -16,19 +16,14 @@ overviewRouter.get('/dashboard', async (req, res) => {
   const visible = resources.filter(
     (r) => r.group !== 'info' && (!area || r.group === area) && can(user, `${r.key}.view`),
   );
-  const counts: Record<string, number> = {};
-  for (const resource of visible) {
-    counts[resource.key] = await repository(resource).count({
-      where: {
-        deletedAt: null,
-        ...(resource.key.endsWith('tasks')
-          ? { status: { not: 'ERLEDIGT' } }
-          : resource.key === 'routes'
-            ? { status: 'AKTIV' }
-            : {}),
-      },
-    });
-  }
+  // Table identifiers come exclusively from the fixed, permission-filtered resource catalogue.
+  const counted = visible.length ? await db.$queryRaw<{ key: string; count: number }[]>(Prisma.join(
+    visible.map(resource => Prisma.sql`SELECT ${resource.key}::text AS key, count(*)::int AS count
+      FROM ${Prisma.raw(`"${resource.model}"`)} WHERE "deletedAt" IS NULL
+      ${resource.key.endsWith('tasks') ? Prisma.sql`AND "status" <> 'ERLEDIGT'` : resource.key === 'routes' ? Prisma.sql`AND "status" = 'AKTIV'` : Prisma.empty}`),
+    ' UNION ALL ',
+  )) : [];
+  const counts = Object.fromEntries(counted.map(row => [row.key, row.count]));
   let financial;
   if ((!area || area === 'money') && can(user, 'contributions.view')) {
     const sums = await db.weeklyContribution.aggregate({

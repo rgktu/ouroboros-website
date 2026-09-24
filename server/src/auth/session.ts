@@ -30,20 +30,28 @@ export const requireSession: RequestHandler = async (req, _res, next) => {
   const token: unknown = req.cookies?.[cookieName];
   if (typeof token !== 'string' || token.length !== 64)
     throw new AppError(401, 'UNAUTHORIZED', 'Bitte anmelden.');
-  const session = await db.session.findUnique({
-    where: { tokenHash: tokenHash(token) },
-    include: { user: { include: { rank: { include: { permissions: true } }, permissions: true } } },
-  });
-  if (!session || session.expiresAt < new Date() || session.user.status !== 'AKTIV')
+  // Fetch current account and permissions in one roundtrip, without caching authorization.
+  const [session] = await db.$queryRaw<{
+    id: string; expiresAt: Date; userId: string; icName: string; rankId: number;
+    rankName: string; status: string; mustChangePassword: boolean; lastLogin: Date | null;
+    defaults: string[]; overrides: { permissionName: string; allowed: boolean }[];
+  }[]>`SELECT s."id", s."expiresAt", u."id" AS "userId", u."icName", u."rankId",
+    r."name" AS "rankName", u."status", u."mustChangePassword", u."lastLogin",
+    ARRAY(SELECT p."permissionName" FROM "RolePermission" p WHERE p."rankId" = r."id") AS defaults,
+    COALESCE((SELECT jsonb_agg(jsonb_build_object('permissionName', p."permissionName", 'allowed', p."allowed"))
+      FROM "UserPermission" p WHERE p."userId" = u."id"), '[]'::jsonb) AS overrides
+    FROM "Session" s JOIN "User" u ON u."id" = s."userId" JOIN "Rank" r ON r."id" = u."rankId"
+    WHERE s."tokenHash" = ${tokenHash(token)}`;
+  if (!session || session.expiresAt < new Date() || session.status !== 'AKTIV')
     throw new AppError(401, 'UNAUTHORIZED', 'Bitte erneut anmelden.');
-  const user = session.user;
+  const user = session;
   req.user = {
-    id: user.id,
+    id: user.userId,
     icName: user.icName,
     rank: user.rankId,
-    rankName: user.rank.name,
+    rankName: user.rankName,
     status: user.status,
-    permissions: resolvePermissions(user.rank.permissions.map((p) => p.permissionName), user.permissions),
+    permissions: resolvePermissions(user.defaults, user.overrides),
     mustChangePassword: user.mustChangePassword,
     lastLogin: user.lastLogin?.toISOString() ?? null,
   };

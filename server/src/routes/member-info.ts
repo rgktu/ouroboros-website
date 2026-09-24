@@ -5,6 +5,7 @@ import { idSchema, listQuerySchema } from '../../../shared/validation.js';
 import { ranks } from '../../../shared/permissions.js';
 import { AppError } from '../utils/errors.js';
 import { storage } from '../services/storage.js';
+import { mediaNotModified } from '../services/media-cache.js';
 import { z } from 'zod';
 
 export const memberInfoRouter = Router();
@@ -168,7 +169,7 @@ memberInfoRouter.get(
     });
     if (!image) throw new AppError(404, 'NOT_FOUND', 'Routenbild nicht gefunden.');
     res.setHeader('Content-Type', image.mimeType);
-    res.setHeader('Cache-Control', 'private, no-store');
+    if (mediaNotModified(req, res, image.id)) return;
     res.setHeader(
       'Content-Disposition',
       `inline; filename*=UTF-8''${encodeURIComponent(image.originalName)}`,

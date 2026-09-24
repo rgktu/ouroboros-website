@@ -73,6 +73,7 @@ app.use('/api', () => {
 });
 const clientDirectory = resolve(projectRoot, 'client/dist');
 if (existsSync(clientDirectory)) {
+  app.use('/assets', express.static(resolve(clientDirectory, 'assets'), { maxAge: '1y', immutable: true }));
   app.use(express.static(clientDirectory, { index: false }));
   app.get('/{*path}', (_req, res) => {
     res.sendFile(resolve(clientDirectory, 'index.html'));

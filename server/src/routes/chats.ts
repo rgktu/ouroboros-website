@@ -7,6 +7,7 @@ import { AppError } from '../utils/errors.js';
 import { accessibleChats, authorizeChat, chatMessageInclude } from '../services/chats.js';
 import { chatUpload, prepareChatMedia } from '../services/chat-media.js';
 import { storage } from '../services/storage.js';
+import { mediaNotModified } from '../services/media-cache.js';
 
 export const chatsRouter = Router();
 chatsRouter.use((req, _res, next) => {
@@ -39,6 +40,7 @@ chatsRouter.get('/inbox', async (req, res) => {
     where: accessibleChats(user),
     include: {
       participants: {
+        where: { OR: [{ userId: user.id }, { channel: { kind: 'DIRECT' } }] },
         include: {
           user: {
             select: {
@@ -103,7 +105,7 @@ chatsRouter.post('/direct', async (req, res) => {
   const { memberId } = z.object({ memberId: idSchema }).strict().parse(req.body);
   const member = await db.member.findFirst({
     where: { id: memberId, deletedAt: null },
-    select: { userId: true, user: { select: { status: true } } },
+    select: { userId: true, name: true, rank: true, user: { select: { status: true } } },
   });
   if (!member) throw new AppError(404, 'NOT_FOUND', 'Mitglied nicht gefunden.');
   if (!member.userId || !member.user)
@@ -133,7 +135,11 @@ chatsRouter.post('/direct', async (req, res) => {
       },
     });
   });
-  res.json({ id: channel.id });
+  res.json({ id: channel.id, channel: {
+    id: channel.id, key: channel.key, kind: 'DIRECT', name: member.name,
+    description: 'Private Unterhaltung', rank: member.rank, available: true,
+    lastMessage: null, unread: 0,
+  } });
 });
 chatsRouter.get('/events', async (req, res) => {
   const { after } = z
@@ -221,7 +227,7 @@ chatsRouter.get('/:channel/messages', async (req, res) => {
   const channelId = String(res.locals.channelId);
   const cursor =
     before || after
-      ? await db.chatMessage.findFirst({ where: { id: before ?? after, channelId } })
+      ? await db.chatMessage.findFirst({ where: { id: before ?? after, channelId }, select: { sequence: true } })
       : null;
   if ((before || after) && !cursor)
     throw new AppError(400, 'CURSOR', 'Ungültiger Nachrichtenzeiger.');
@@ -297,6 +303,7 @@ chatsRouter.post('/:channel/read', async (req, res) => {
   const { messageId } = z.object({ messageId: idSchema }).strict().parse(req.body);
   const message = await db.chatMessage.findFirst({
     where: { id: messageId, channelId: channel.id },
+    select: { sequence: true },
   });
   if (!message) throw new AppError(400, 'CURSOR', 'Ungültiger Nachrichtenzeiger.');
   await db.$executeRaw`INSERT INTO "ChatParticipant" ("channelId", "userId", "lastReadSequence")
@@ -311,9 +318,9 @@ chatsRouter.get('/attachments/:id/file', async (req, res) => {
   });
   if (!attachment) throw new AppError(404, 'NOT_FOUND', 'Datei nicht gefunden.');
   await authorizeChat(req.user!, attachment.message.channelId);
+  if (mediaNotModified(req, res, attachment.id)) return;
   const file = await storage.get(attachment.filename);
   res.setHeader('Content-Type', attachment.mimeType);
-  res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader(
     'Content-Disposition',
     `inline; filename*=UTF-8''${encodeURIComponent(attachment.originalName)}`,

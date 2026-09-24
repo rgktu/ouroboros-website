@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { ChatEvent, ChatEvents, ChatInbox } from '../../../shared/messenger';
+import type { ChatEvent, ChatEvents, ChatInbox, ChatSummary } from '../../../shared/messenger';
 import { useAuth } from './Auth';
 import { useToast } from './Toast';
 import { api, patch } from '../services/api';
@@ -17,7 +17,7 @@ import {
   notificationTitle,
   playMessageTone,
 } from '../services/message-notifications';
-import logo from '../assets/logo.png';
+import logo from '../assets/logo.webp';
 
 interface MessengerState {
   inbox: ChatInbox | null;
@@ -27,6 +27,7 @@ interface MessengerState {
   refresh: () => Promise<void>;
   setSound: (value: boolean) => Promise<void>;
   incoming: (events: ChatEvent[]) => Promise<void>;
+  rememberChannel: (channel: ChatSummary) => void;
 }
 const Context = createContext<MessengerState | null>(null);
 export const useMessenger = () => useContext(Context)!;
@@ -36,6 +37,10 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
   const mustChangePassword = user?.mustChangePassword;
   const notify = useToast();
   const navigate = useNavigate();
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
+  const refreshPending = useRef<Promise<void> | null>(null);
+  const lifetime = useRef<AbortController | null>(null);
   const [inbox, setInbox] = useState<ChatInbox | null>(null);
   const [error, setError] = useState('');
   const [sound, setSoundValue] = useState(true);
@@ -46,10 +51,32 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
   const known = useRef(new Set<string>());
   const ready = useRef(false);
   const sync = useRef<() => Promise<void>>(async () => {});
-  const refresh = useCallback(async () => {
-    const result = await api<ChatInbox>('/chats/inbox');
-    setInbox(result);
-    setError('');
+  const refresh = useCallback(() => {
+    if (refreshPending.current) return refreshPending.current;
+    const controller = lifetime.current;
+    const pending = api<ChatInbox>('/chats/inbox', { signal: controller?.signal })
+      .then((result) => {
+        if (controller?.signal.aborted) return;
+        setInbox((previous) =>
+          JSON.stringify(previous) === JSON.stringify(result) ? previous : result,
+        );
+        setError('');
+      })
+      .finally(() => {
+        if (refreshPending.current === pending) refreshPending.current = null;
+      });
+    refreshPending.current = pending;
+    return pending;
+  }, []);
+  const rememberChannel = useCallback((channel: ChatSummary) => {
+    setInbox((previous) =>
+      previous?.items.some((item) => item.id === channel.id)
+        ? previous
+        : {
+            items: [...(previous?.items ?? []), channel],
+            unread: previous?.unread ?? 0,
+          },
+    );
   }, []);
   const incoming = useCallback(
     async (events: ChatEvent[]) => {
@@ -71,7 +98,7 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
             });
             notification.onclick = () => {
               window.focus();
-              navigate(
+              navigateRef.current(
                 `/messages/${event.kind === 'DIRECT' ? event.channelId : event.channelKey.toLowerCase()}`,
               );
               notification.close();
@@ -82,11 +109,12 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
         }
       }
     },
-    [userId, navigate],
+    [userId],
   );
   useEffect(() => {
     if (!userId || mustChangePassword) return;
     const controller = new AbortController();
+    lifetime.current = controller;
     let busy = false;
     let cursor: number | undefined;
     let timer: number;
@@ -103,15 +131,21 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
       if (busy || controller.signal.aborted) return;
       busy = true;
       try {
-        const result = await api<ChatInbox>('/chats/inbox', { signal: controller.signal });
+        const [, firstEvents] = await Promise.all([
+          refresh(),
+          api<ChatEvents>(`/chats/events${cursor === undefined ? '' : `?after=${cursor}`}`, {
+            signal: controller.signal,
+          }),
+        ]);
         if (controller.signal.aborted) return;
-        setInbox(result);
-        setError('');
         for (let batch = 0; batch < 4; batch++) {
-          const events = await api<ChatEvents>(
-            `/chats/events${cursor === undefined ? '' : `?after=${cursor}`}`,
-            { signal: controller.signal },
-          );
+          const events =
+            batch === 0
+              ? firstEvents
+              : await api<ChatEvents>(
+                  `/chats/events${cursor === undefined ? '' : `?after=${cursor}`}`,
+                  { signal: controller.signal },
+                );
           if (controller.signal.aborted) return;
           if (cursor === undefined) {
             seen.current = events.cursor;
@@ -128,7 +162,8 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
     };
     const poll = async () => {
       await sync.current();
-      if (!controller.signal.aborted) timer = window.setTimeout(poll, 5000);
+      if (!controller.signal.aborted)
+        timer = window.setTimeout(poll, document.hidden ? 15000 : 5000);
     };
     void api<{ messageSound: boolean }>('/chats/preferences', { signal: controller.signal })
       .then((p) => {
@@ -137,16 +172,15 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
           soundRef.current = p.messageSound;
         }
       })
-      .catch(() => {})
-      .finally(() => {
-        if (!controller.signal.aborted) void poll();
-      });
+      .catch(() => {});
+    void poll();
     const focus = () => {
       if (!document.hidden) void sync.current();
     };
     document.addEventListener('visibilitychange', focus);
     return () => {
       controller.abort();
+      refreshPending.current = null;
       clearTimeout(timer);
       ready.current = false;
       document.removeEventListener('pointerdown', unlock);
@@ -155,7 +189,7 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
       void audio.current?.close().catch(() => {});
       audio.current = null;
     };
-  }, [userId, mustChangePassword, incoming]);
+  }, [userId, mustChangePassword, incoming, refresh]);
   async function setSound(value: boolean) {
     if (saving) return;
     const previous = soundRef.current;
@@ -176,7 +210,9 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
     }
   }
   return (
-    <Context.Provider value={{ inbox, error, sound, saving, refresh, setSound, incoming }}>
+    <Context.Provider
+      value={{ inbox, error, sound, saving, refresh, setSound, incoming, rememberChannel }}
+    >
       {children}
     </Context.Provider>
   );
