@@ -1170,11 +1170,26 @@ svg {
   padding: 19px 0 22px;
   border-top: 1px solid #242424;
   display: flex;
-  justify-content: space-between;
+  justify-content: center;
+  gap: 10px;
+  align-items: center;
   font-size: 8px;
   letter-spacing: 1px;
   color: #6c6c6c;
 }
+.workspace-footer strong { color: #bea367; font-size: 10px; animation: footer-glow 7s ease-in-out infinite; }
+.workspace-footer small { font-size: 8px; }
+@keyframes footer-glow { 50% { opacity: .7; } }
+@media (prefers-reduced-motion: reduce) { .workspace-footer strong { animation: none; } }
+.duty-status { padding: 24px; display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+.duty-status form { display: flex; gap: 10px; flex-wrap: wrap; }
+.duty-status input { min-width: 180px; flex: 1; }
+.duty-dot { display: inline-block; width: 8px; height: 8px; margin-right: 10px; border-radius: 50%; background: #666; flex-shrink: 0; }
+.duty-dot.on { background: #82b99b; }
+.duty-group { margin-top: 28px; }
+.duty-group h2 { margin-bottom: 18px; }
+.duty-member { display: flex; gap: 12px; align-items: center; padding: 20px; }
+.duty-member p { margin: 5px 0; }
 .workspace-footer > span:last-child {
   letter-spacing: 0.3px;
 }

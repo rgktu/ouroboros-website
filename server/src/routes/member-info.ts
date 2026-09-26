@@ -16,7 +16,23 @@ const personalSanctionSelect = {
 } as const;
 const personalSanctionWhere = (userId: string) => ({ deletedAt: null, member: { userId, deletedAt: null } });
 memberInfoRouter.get('/my-sanctions/count', requirePermission('info-my-sanctions.view'), async (req, res) => {
-  res.json({ count: await db.sanction.count({ where: { ...personalSanctionWhere(req.user!.id), status: 'OFFEN' } }) });
+  const items = await db.sanction.findMany({ where: personalSanctionWhere(req.user!.id), select: { id: true, status: true } });
+  res.json({ count: items.filter((item) => item.status === 'OFFEN').length, ids: items.map((item) => item.id) });
+});
+memberInfoRouter.get('/online', requirePermission('memberInfo.view'), async (req, res) => {
+  const items = await db.member.findMany({
+    where: { deletedAt: null, status: 'AKTIV' },
+    select: { id: true, name: true, rank: true, userId: true, isOnline: true, onlineSince: true, onlineLocation: true },
+    orderBy: [{ rank: 'desc' }, { name: 'asc' }],
+  });
+  res.json({ items: items.map(({ userId, ...item }) => ({ ...item, self: userId === req.user!.id, rankName: ranks[item.rank - 1] ?? '' })) });
+});
+memberInfoRouter.patch('/online', requirePermission('memberInfo.view'), async (req, res) => {
+  const data = z.object({ isOnline: z.boolean(), onlineLocation: z.string().trim().max(120).default('') }).strict().parse(req.body);
+  const member = await db.member.findFirst({ where: { userId: req.user!.id, deletedAt: null, status: 'AKTIV' }, select: { id: true } });
+  if (!member) throw new AppError(403, 'FORBIDDEN', 'Kein aktives Mitglied mit deinem Konto verknüpft.');
+  await db.$executeRaw`UPDATE "Member" SET "isOnline" = ${data.isOnline}, "onlineSince" = CASE WHEN ${data.isOnline} THEN COALESCE("onlineSince", NOW()) ELSE NULL END, "onlineLocation" = ${data.isOnline ? data.onlineLocation || null : null}, "updatedAt" = NOW() WHERE "id" = ${member.id}::uuid AND "userId" = ${req.user!.id}::uuid AND "deletedAt" IS NULL AND "status" = 'AKTIV'`;
+  res.json({ ok: true });
 });
 memberInfoRouter.get('/my-sanctions', requirePermission('info-my-sanctions.view'), async (req, res) => {
   const { page } = z.object({ page: z.coerce.number().int().min(1).default(1), path: z.literal('member-info/my-sanctions').optional() }).strict().parse(req.query);

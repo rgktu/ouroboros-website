@@ -222,13 +222,13 @@ chatsRouter.get('/events', async (req, res) => {
       sequence: true,
       channelId: true,
       authorId: true,
+      content: true,
       author: { select: { icName: true } },
       channel: {
         select: {
           key: true,
           kind: true,
           name: true,
-          participants: { where: { userId: req.user!.id }, select: { lastReadSequence: true } },
         },
       },
     },
@@ -240,8 +240,7 @@ chatsRouter.get('/events', async (req, res) => {
     items: page
       .filter(
         (m) =>
-          m.authorId !== req.user!.id &&
-          m.sequence > (m.channel.participants[0]?.lastReadSequence ?? 0),
+          m.authorId !== req.user!.id,
       )
       .map((m) => ({
         id: m.id,
@@ -251,6 +250,7 @@ chatsRouter.get('/events', async (req, res) => {
         kind: m.channel.kind,
         name: m.channel.name,
         authorName: m.author.icName,
+        preview: m.content.slice(0, 160),
       })),
   });
 });

@@ -35,21 +35,21 @@ export function notificationTitle(event: ChatEvent) {
     : `Neue Nachricht in ${event.name}`;
 }
 
-export function playNotificationTone(
+export async function playNotificationTone(
   context: AudioContext,
   sound: NotificationSoundType = 'standard',
   volumePercent = 80,
 ) {
   if (volumePercent <= 0) return;
   if ((context.state as string) !== 'running') {
-    void context.resume().catch(() => {});
+    try { await context.resume(); } catch { return; }
     if ((context.state as string) !== 'running') return;
   }
 
   // Master volume scaling: baseline gain was ~0.035, now scale up to ~0.35 at 100% so it is comfortably loud.
   const volumeMultiplier = Math.max(0, Math.min(100, volumePercent)) / 100;
   const masterGain = context.createGain();
-  masterGain.gain.setValueAtTime(volumeMultiplier * 3.5, context.currentTime);
+  masterGain.gain.setValueAtTime(volumeMultiplier, context.currentTime);
   masterGain.connect(context.destination);
 
   const now = context.currentTime;
@@ -211,8 +211,8 @@ export function previewSound(sound: NotificationSoundType, volumePercent = 80) {
   }
   if (!previewAudioContext) return;
   void previewAudioContext.resume().then(() => {
-    if (previewAudioContext) playNotificationTone(previewAudioContext, sound, volumePercent);
-  });
+    if (previewAudioContext) return playNotificationTone(previewAudioContext, sound, volumePercent);
+  }).catch(() => {});
 }
 
 // Environment detection: Check if running inside Tauri native desktop app

@@ -34,7 +34,7 @@ it('uses private notification titles without message content', () => {
   expect(notificationTitle(event)).toBe('Neue Nachricht von Max');
   expect(notificationTitle({ ...event, kind: 'GROUP' })).toBe('Neue Nachricht in Verwaltung');
 });
-it('respects autoplay suspension and creates one short quiet tone when unlocked', () => {
+it('resumes audio before playing the same notification tone', async () => {
   const oscillator = {
     type: '',
     frequency: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
@@ -52,14 +52,13 @@ it('respects autoplay suspension and creates one short quiet tone when unlocked'
   oscillator.connect.mockReturnValue(gain);
   const context = {
     state: 'suspended',
+    resume: vi.fn(async () => { context.state = 'running'; }),
     currentTime: 1,
     createOscillator: vi.fn(() => oscillator),
     createGain: vi.fn(() => gain),
   };
-  playMessageTone(context as unknown as AudioContext);
-  expect(context.createOscillator).not.toHaveBeenCalled();
-  context.state = 'running';
-  playMessageTone(context as unknown as AudioContext);
+  await playMessageTone(context as unknown as AudioContext);
+  expect(context.resume).toHaveBeenCalledOnce();
   expect(oscillator.start).toHaveBeenCalledTimes(1);
   expect(oscillator.stop).toHaveBeenCalledWith(1.23);
 });

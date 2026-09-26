@@ -98,6 +98,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 )}
               </div>
               <div className="toast-content">
+                {(item.kind === 'message' || item.kind === 'sanction') && <div className="eyebrow">OUROBOROS</div>}
                 {item.title && <div className="toast-title">{item.title}</div>}
                 {(item.message || item.subtitle) && (
                   <div className="toast-body">{item.subtitle || item.message}</div>

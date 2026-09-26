@@ -9,12 +9,7 @@ import {
   playNotificationTone,
   sendDesktopNotification,
 } from '../services/message-notifications';
-import { api } from '../services/api';
 import logo from '../assets/logo.webp';
-
-interface SanctionsSummary {
-  items: { id: string; name: string; createdAt: string; status: string }[];
-}
 
 const Context = createContext({ count: 0, refresh: () => {} });
 export const usePersonalSanctions = () => useContext(Context);
@@ -30,10 +25,9 @@ export function PersonalSanctionsProvider({ children }: { children: ReactNode })
   navigateRef.current = navigate;
 
   const audio = useRef<AudioContext | null>(null);
-  const previousCount = useRef<number | null>(null);
-  const initialized = useRef(false);
+  const known = useRef<Set<string> | null>(null);
 
-  const { data, reload } = useQuery<{ count: number }>(
+  const { data, reload } = useQuery<{ count: number; ids: string[] }>(
     allowed ? '/member-info/my-sanctions/count' : null,
   );
 
@@ -57,25 +51,22 @@ export function PersonalSanctionsProvider({ children }: { children: ReactNode })
   useEffect(() => {
     if (!allowed || !userId || data === undefined) return;
 
-    if (!initialized.current) {
-      previousCount.current = data.count;
-      initialized.current = true;
+    if (!known.current) {
+      known.current = new Set(data.ids);
       return;
     }
-
-    if (previousCount.current !== null && data.count > previousCount.current) {
-      // Newly assigned sanction detected! Fetch the latest sanction for deduplicated notification
-      void api<SanctionsSummary>('/member-info/my-sanctions?page=1')
-        .then(async (res) => {
-          const latest = res.items[0];
-          const sanctionId = latest?.id ?? `count-${data.count}-${Date.now()}`;
+    for (const sanctionId of data.ids) {
+      if (known.current.has(sanctionId)) continue;
+      known.current.add(sanctionId);
+      if (!preferences.sanctionNotificationsEnabled) continue;
+      void (async () => {
           const isNew = await claimNotification(userId, `sanction:${sanctionId}`);
           if (!isNew) return;
 
           // Sound
           if (preferences.notificationSoundEnabled) {
             if (!audio.current && 'AudioContext' in window) audio.current = new AudioContext();
-            if (audio.current) playNotificationTone(audio.current, preferences.notificationSound, preferences.notificationSoundVolume);
+            if (audio.current) void playNotificationTone(audio.current, preferences.notificationSound, preferences.notificationSoundVolume).catch(() => {});
           }
 
           // App-internal toast popup (bottom-right)
@@ -83,9 +74,7 @@ export function PersonalSanctionsProvider({ children }: { children: ReactNode })
             notify({
               kind: 'sanction',
               title: 'Neue Sanktion zugewiesen',
-              subtitle: latest?.name
-                ? `Dir wurde eine neue Sanktion zugewiesen: ${latest.name}`
-                : 'Dir wurde eine neue persönliche Sanktion zugewiesen.',
+              subtitle: 'Dir wurde eine neue Sanktion zugewiesen.',
               duration: 8000,
               onClick: () => {
                 navigateRef.current('/member-info/my-sanctions');
@@ -105,17 +94,16 @@ export function PersonalSanctionsProvider({ children }: { children: ReactNode })
               },
             });
           }
-        })
+        })()
         .catch(() => {});
     }
 
-    previousCount.current = data.count;
   }, [allowed, data, userId, preferences, notify]);
 
   useEffect(() => {
     if (!allowed) return;
     const refresh = () => {
-      if (!document.hidden) reload();
+      reload();
     };
     const timer = window.setInterval(refresh, 10000);
     window.addEventListener('focus', refresh);

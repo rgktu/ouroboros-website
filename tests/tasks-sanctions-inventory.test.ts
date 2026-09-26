@@ -135,6 +135,21 @@ it('personal sanctions and count are bound to the session member, never supplied
 });
 
 let itemId = '';
+it('persists own duty status and location; rejects changing another member', async () => {
+  const path = 'member-info/online';
+  expect((await send(1, 'patch', path, { isOnline: true, onlineLocation: 'HQ' })).status).toBe(200);
+  const first = (await actors[4].agent.get(`/api/${path}`)).body.items.find((item: { id: string }) => item.id === actors[1].memberId);
+  expect(first).toMatchObject({ isOnline: true, onlineLocation: 'HQ', self: false });
+  expect(first.onlineSince).toBeTruthy();
+  expect((await send(4, 'patch', path, { isOnline: false, memberId: actors[1].memberId })).status).toBe(400);
+  expect((await send(1, 'patch', path, { isOnline: true, onlineLocation: 'Route' })).status).toBe(200);
+  const saved = await db.member.findUniqueOrThrow({ where: { id: actors[1].memberId } });
+  expect(saved.onlineSince!.toISOString()).toBe(first.onlineSince);
+  expect(saved.onlineLocation).toBe('Route');
+  expect((await send(1, 'patch', path, { isOnline: false })).status).toBe(200);
+  expect(await db.member.findUniqueOrThrow({ where: { id: actors[1].memberId } })).toMatchObject({ isOnline: false, onlineLocation: null, onlineSince: null });
+  expect((await request(app).get(`/api/${path}`)).status).toBe(401);
+});
 it('inventory uses individual low-rank view/manage permissions and denies unauthorized requests', async () => {
   expect((await request(app).get('/api/inventory')).status).toBe(401);
   expect((await actors[1].agent.get('/api/inventory')).status).toBe(403);

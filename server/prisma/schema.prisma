@@ -600,6 +600,9 @@ model MoneyTakerTask {
 }
 
 model Member {
+  isOnline       Boolean   @default(false)
+  onlineSince    DateTime?
+  onlineLocation String?
   id                          String               @id @default(uuid()) @db.Uuid
   name                        String
   rank                        Int                  @default(1)

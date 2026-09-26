@@ -101,7 +101,7 @@ export function Layout() {
               icon: BookOpen,
               links: [
                 ...(can('memberInfo.view') ? [{ to: '/member-info', label: 'Übersicht' }] : []),
-                ...infoSections.filter((s) => can(`info-${s.key}.view`)).map((s) => ({ to: `/member-info/${s.key}`, label: s.label })),
+                ...infoSections.filter((s) => can(s.key === 'online' ? 'memberInfo.view' : `info-${s.key}.view`)).map((s) => ({ to: `/member-info/${s.key}`, label: s.label })),
               ],
             },
             {
@@ -264,10 +264,7 @@ export function Layout() {
           <Outlet />
         </main>
         <footer className="workspace-footer">
-          <span>
-            OUROBOROS <span className="muted">/</span> VERWALTUNG
-          </span>
-          <span>Ordnung ist die Grundlage unserer Stärke.</span>
+          <small>POWERED BY</small><strong>JORDANN BLACKWOOD</strong>
         </footer>
       </div>
     </div>

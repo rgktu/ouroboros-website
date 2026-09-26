@@ -179,7 +179,7 @@ it('persists bilateral DMs, blocks outsiders including administrators and keeps 
   expect(await db.auditLog.count()).toBe(before);
 });
 
-it('persists monotonic read state; baseline and own/read messages never produce events', async () => {
+it('persists monotonic read state without losing incoming events when reads race polling', async () => {
   const baseline = await actors[8].agent.get('/api/chats/events');
   expect(baseline.body.items).toEqual([]);
   const sent = await write(1, `chats/${direct}/messages`, { content: 'New unread' });
@@ -201,7 +201,7 @@ it('persists monotonic read state; baseline and own/read messages never produce 
       (c: { id: string }) => c.id === direct,
     ).unread,
   ).toBe(0);
-  expect((await actors[8].agent.get(query)).body.items).toEqual([]);
+  expect((await actors[8].agent.get(query)).body.items.map((m: { id: string }) => m.id)).toEqual([sent.body.id, sent2.body.id]);
   expect(
     (
       await db.chatParticipant.findUniqueOrThrow({
@@ -408,7 +408,7 @@ for (const [sender, recipient] of [
         (c: { id: string }) => c.id === channel,
       ).unread,
     ).toBe(0);
-    expect((await actors[recipient].agent.get(events)).body.items).toEqual([]);
+    expect((await actors[recipient].agent.get(events)).body.items).toHaveLength(3);
     expect(
       (await write(recipient, `chats/${channel}/messages`, { content: 'Antwort' })).status,
     ).toBe(201);

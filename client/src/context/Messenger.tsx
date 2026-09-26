@@ -101,12 +101,12 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
       for (const event of [...events].sort((a, b) => a.sequence - b.sequence)) {
         if (event.sequence <= seen.current || known.current.has(event.id)) continue;
         known.current.add(event.id);
-        if (!(await claimNotification(userId, event.id))) continue;
-
         const prefs = preferencesRef.current;
+        if (!prefs.messageNotificationsEnabled || !(await claimNotification(userId, event.id))) continue;
         // Sound
-        if (prefs.notificationSoundEnabled && audio.current) {
-          playNotificationTone(audio.current, prefs.notificationSound, prefs.notificationSoundVolume);
+        if (prefs.notificationSoundEnabled) {
+          if (!audio.current && 'AudioContext' in window) audio.current = new AudioContext();
+          if (audio.current) void playNotificationTone(audio.current, prefs.notificationSound, prefs.notificationSoundVolume).catch(() => {});
         }
 
         const channelTarget = `/messages/${event.kind === 'DIRECT' ? event.channelId : event.channelKey.toLowerCase()}`;
@@ -120,7 +120,7 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
           notify({
             kind: 'message',
             title,
-            subtitle: preview,
+            subtitle: event.preview ? `${event.authorName}: ${event.preview}` : preview,
             duration: 6000,
             onClick: () => {
               navigateRef.current(channelTarget);
@@ -177,7 +177,7 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
           }),
         ]);
         if (controller.signal.aborted) return;
-        if (!refreshInbox && firstEvents.cursor !== cursor) await refresh();
+        if (!refreshInbox && firstEvents.cursor !== cursor) void refresh().catch(() => {});
         for (let batch = 0; batch < 4; batch++) {
           const events =
             batch === 0

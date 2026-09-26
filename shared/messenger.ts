@@ -39,6 +39,7 @@ export interface ChatEvent {
   kind: 'GROUP' | 'DIRECT';
   name: string;
   authorName: string;
+  preview?: string;
 }
 export interface ChatEvents {
   items: ChatEvent[];

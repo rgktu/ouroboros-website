@@ -15,6 +15,7 @@ import { RecordForm } from '../components/RecordForm';
 import { Attachments } from '../components/Attachments';
 import { ImageViewer } from '../components/ImageViewer';
 import { PersonalSanctions } from './PersonalSanctions';
+import { OnlinePage } from './Online';
 import { usePersonalSanctions } from '../context/PersonalSanctions';
 import {
   Badge,
@@ -30,6 +31,7 @@ import {
 } from '../components/UI';
 
 export const infoSections = [
+  { key: 'online', label: 'Online', description: 'Wer ist gerade im Dienst?' },
   { key: 'my-sanctions', label: 'Meine Sanktionen', description: 'Deine persönlichen Sanktionen.' },
   { key: 'routes', label: 'Routen', description: 'Alle Routen, Standorte und Bilder.' },
   { key: 'members', label: 'Mitglieder', description: 'Unser gemeinsames Mitgliederverzeichnis.' },
@@ -43,7 +45,7 @@ export function MemberInfo() {
   const { section, id } = useParams();
   const { can } = useAuth();
   const personalSanctions = usePersonalSanctions();
-  if (!can(section ? `info-${section}.view` : 'memberInfo.view'))
+  if (!can(section && section !== 'online' ? `info-${section}.view` : 'memberInfo.view'))
     return <ErrorState message="Keine Berechtigung für diesen Bereich." />;
   if (!section)
     return (
@@ -55,7 +57,7 @@ export function MemberInfo() {
         />
         <div className="workspace-cards info-cards">
           {infoSections
-            .filter((s) => can(`info-${s.key}.view`))
+            .filter((s) => can(s.key === 'online' ? 'memberInfo.view' : `info-${s.key}.view`))
             .map((s, i) => (
               <Link className="workspace-card" key={s.key} to={`/member-info/${s.key}`}>
                 <span className="eyebrow">0{i + 1}</span>
@@ -69,6 +71,7 @@ export function MemberInfo() {
         </div>
       </>
     );
+  if (section === 'online') return <OnlinePage />;
   if (section === 'routes') return <MemberRoutes key={id ?? 'routes'} id={id} />;
   if (section === 'my-sanctions') return <PersonalSanctions key={id ?? 'my-sanctions'} id={id} />;
   if (
