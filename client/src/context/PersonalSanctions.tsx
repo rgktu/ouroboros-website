@@ -6,8 +6,7 @@ import { useMessenger } from './Messenger';
 import { useToast } from './Toast';
 import {
   claimNotification,
-  playNotificationTone,
-  sendDesktopNotification,
+  deliverNotification,
 } from '../services/message-notifications';
 import logo from '../assets/logo.webp';
 
@@ -63,37 +62,12 @@ export function PersonalSanctionsProvider({ children }: { children: ReactNode })
           const isNew = await claimNotification(userId, `sanction:${sanctionId}`);
           if (!isNew) return;
 
-          // Sound
-          if (preferences.notificationSoundEnabled) {
-            if (!audio.current && 'AudioContext' in window) audio.current = new AudioContext();
-            if (audio.current) void playNotificationTone(audio.current, preferences.notificationSound, preferences.notificationSoundVolume).catch(() => {});
-          }
-
-          // App-internal toast popup (bottom-right)
-          if (preferences.sanctionNotificationsEnabled) {
-            notify({
-              kind: 'sanction',
-              title: 'Neue Sanktion zugewiesen',
-              subtitle: 'Dir wurde eine neue Sanktion zugewiesen.',
-              duration: 8000,
-              onClick: () => {
-                navigateRef.current('/member-info/my-sanctions');
-              },
-            });
-          }
-
-          // Native desktop notification (Tauri native or Browser)
-          if (preferences.desktopNotificationsEnabled) {
-            void sendDesktopNotification({
-              title: 'OUROBOROS VERWALTUNG',
-              body: 'Neue Sanktion: Dir wurde eine neue persönliche Sanktion zugewiesen.',
-              tag: `sanction-${sanctionId}`,
-              icon: logo,
-              onClick: () => {
-                navigateRef.current('/member-info/my-sanctions');
-              },
-            });
-          }
+          deliverNotification({
+            preferences, notify, audio: audio.current, kind: 'sanction',
+            title: 'Neue Sanktion', body: 'Dir wurde eine neue Sanktion zugewiesen.',
+            tag: `sanction-${sanctionId}`, icon: logo,
+            onClick: () => navigateRef.current('/member-info/my-sanctions'),
+          });
         })()
         .catch(() => {});
     }

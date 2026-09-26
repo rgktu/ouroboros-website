@@ -485,3 +485,32 @@ it('rechecks disabled accounts for sends, reads, inbox, directory and media', as
   ])
     expect((await actors[8].agent.get(`/api/${path}`)).status).toBe(401);
 });
+
+it('personal notification sound upload is validated, private, persistent and removable', async () => {
+  const path = '/api/chats/preferences/sound';
+  const put = (rank: number, bytes: Buffer, name = 'notification.wav', contentType = 'audio/wav') => actors[rank].agent.post(path).set('Origin', origin).set('X-CSRF-Token', actors[rank].csrf).attach('file', bytes, { filename: name, contentType });
+  expect((await put(1, audio)).status).toBe(201);
+  let prefs = (await actors[1].agent.get('/api/chats/preferences')).body;
+  expect(prefs).toMatchObject({ notificationSound: 'custom', customSoundName: 'notification.wav' });
+  const oldKey = prefs.customSoundVersion;
+  expect((await actors[1].agent.get(`${path}/file`)).body).toEqual(audio);
+  expect((await actors[3].agent.get(`${path}/file?userId=${actors[1].id}`)).status).toBe(404);
+  expect((await request(app).get(`${path}/file`)).status).toBe(401);
+  expect((await put(1, Buffer.from('not audio'))).status).toBe(400);
+  expect((await put(1, audio, 'program.exe')).status).toBe(400);
+  expect((await put(1, Buffer.alloc(1024 * 1024 + 1))).status).toBe(400);
+  expect((await put(1, audio, 'replacement.wav')).status).toBe(201);
+  prefs = (await actors[1].agent.get('/api/chats/preferences')).body;
+  expect(prefs.customSoundVersion).not.toBe(oldKey);
+  expect(prefs.customSoundName).toBe('replacement.wav');
+  const mp3 = Buffer.alloc(417 * 3);
+  for (let offset = 0; offset < mp3.length; offset += 417) Buffer.from([0xff, 0xfb, 0x90, 0x00]).copy(mp3, offset);
+  expect((await put(1, mp3, 'notification.mp3', 'audio/mpeg')).status).toBe(201);
+  const ogg = Buffer.alloc(80); ogg.write('OggS'); ogg[26] = 1; ogg[27] = 19; ogg.write('OpusHead', 28);
+  expect((await put(1, ogg, 'notification.ogg', 'audio/ogg')).status).toBe(201);
+  const removed = await actors[1].agent.delete(path).set('Origin', origin).set('X-CSRF-Token', actors[1].csrf);
+  expect(removed.status).toBe(200);
+  expect((await actors[1].agent.get('/api/chats/preferences')).body).toMatchObject({ notificationSound: 'standard', customSoundVersion: null, customSoundName: null });
+  expect((await actors[1].agent.get(`${path}/file`)).status).toBe(404);
+  expect((await actors[1].agent.patch('/api/chats/preferences').set('Origin', origin).set('X-CSRF-Token', actors[1].csrf).send({ notificationSound: 'custom' })).status).toBe(400);
+});

@@ -63,6 +63,9 @@ model User {
   desktopNotificationsEnabled  Boolean @default(true)
   notificationSoundEnabled     Boolean @default(true)
   notificationSound            String  @default("standard")
+  notificationSoundKey         String?
+  notificationSoundName        String?
+  notificationSoundMime        String?
   notificationSoundVolume      Int     @default(80)
   messageNotificationsEnabled  Boolean @default(true)
   sanctionNotificationsEnabled Boolean @default(true)

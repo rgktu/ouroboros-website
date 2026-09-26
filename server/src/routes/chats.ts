@@ -8,6 +8,7 @@ import { accessibleChats, authorizeChat, chatMessageInclude } from '../services/
 import { chatUpload, prepareChatMedia } from '../services/chat-media.js';
 import { storage } from '../services/storage.js';
 import { mediaNotModified } from '../services/media-cache.js';
+import { notificationSoundRouter } from './notification-sound.js';
 
 export const chatsRouter = Router();
 chatsRouter.use((req, _res, next) => {
@@ -15,6 +16,7 @@ chatsRouter.use((req, _res, next) => {
     throw new AppError(403, 'FORBIDDEN', 'Kein Zugriff auf Nachrichten.');
   next();
 });
+chatsRouter.use('/preferences/sound', notificationSoundRouter);
 chatsRouter.get('/', async (req, res) => {
   const keys = chatChannels.filter((c) => canChat(req.user!, c.key)).map((c) => c.key);
   const channels = await db.chatChannel.findMany({ where: { kind: 'GROUP', key: { in: keys } } });
@@ -28,6 +30,8 @@ chatsRouter.get('/preferences', async (req, res) => {
       desktopNotificationsEnabled: true,
       notificationSoundEnabled: true,
       notificationSound: true,
+      notificationSoundName: true,
+      notificationSoundKey: true,
       notificationSoundVolume: true,
       messageNotificationsEnabled: true,
       sanctionNotificationsEnabled: true,
@@ -38,6 +42,8 @@ chatsRouter.get('/preferences', async (req, res) => {
     desktopNotificationsEnabled: user.desktopNotificationsEnabled,
     notificationSoundEnabled: user.notificationSoundEnabled,
     notificationSound: user.notificationSound,
+    customSoundName: user.notificationSoundName,
+    customSoundVersion: user.notificationSoundKey,
     notificationSoundVolume: user.notificationSoundVolume ?? 80,
     messageNotificationsEnabled: user.messageNotificationsEnabled,
     sanctionNotificationsEnabled: user.sanctionNotificationsEnabled,
@@ -48,7 +54,7 @@ chatsRouter.patch('/preferences', async (req, res) => {
     messageSound: z.boolean().optional(),
     desktopNotificationsEnabled: z.boolean().optional(),
     notificationSoundEnabled: z.boolean().optional(),
-    notificationSound: z.enum(['standard', 'soft', 'bell', 'minimal', 'digital']).optional(),
+    notificationSound: z.enum(['standard', 'soft', 'bell', 'minimal', 'digital', 'custom']).optional(),
     notificationSoundVolume: z.coerce.number().int().min(0).max(100).optional(),
     messageNotificationsEnabled: z.boolean().optional(),
     sanctionNotificationsEnabled: z.boolean().optional(),
@@ -71,7 +77,13 @@ chatsRouter.patch('/preferences', async (req, res) => {
     data.notificationSoundEnabled = input.messageSound;
   }
 
-  const updated = await db.user.update({
+  const updated = await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${req.user!.id}::uuid FOR UPDATE`;
+    if (input.notificationSound === 'custom') {
+      const current = await tx.user.findUniqueOrThrow({ where: { id: req.user!.id }, select: { notificationSoundKey: true } });
+      if (!current.notificationSoundKey) throw new AppError(400, 'VALIDATION', 'Bitte zuerst einen eigenen Sound hochladen.');
+    }
+    return tx.user.update({
     where: { id: req.user!.id },
     data,
     select: {
@@ -79,12 +91,16 @@ chatsRouter.patch('/preferences', async (req, res) => {
       desktopNotificationsEnabled: true,
       notificationSoundEnabled: true,
       notificationSound: true,
+      notificationSoundName: true,
+      notificationSoundKey: true,
       notificationSoundVolume: true,
       messageNotificationsEnabled: true,
       sanctionNotificationsEnabled: true,
     },
+    });
   });
-  res.json(updated);
+  const { notificationSoundName, notificationSoundKey, ...preferences } = updated;
+  res.json({ ...preferences, customSoundName: notificationSoundName, customSoundVersion: notificationSoundKey });
 });
 chatsRouter.get('/inbox', async (req, res) => {
   const user = req.user!;

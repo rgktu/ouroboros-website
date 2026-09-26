@@ -1,6 +1,7 @@
 import type { ChatEvent } from '../../../shared/messenger';
+import type { NotifyFn } from '../context/Toast';
 
-export type NotificationSoundType = 'standard' | 'soft' | 'bell' | 'minimal' | 'digital';
+export type NotificationSoundType = 'standard' | 'soft' | 'bell' | 'minimal' | 'digital' | 'custom';
 
 export interface UserNotificationPreferences {
   messageSound?: boolean;
@@ -10,6 +11,8 @@ export interface UserNotificationPreferences {
   notificationSoundVolume: number;
   messageNotificationsEnabled: boolean;
   sanctionNotificationsEnabled: boolean;
+  customSoundName?: string | null;
+  customSoundVersion?: string | null;
 }
 
 // Persist IDs rather than a high-water mark: independent chat polls can arrive out of order.
@@ -205,14 +208,51 @@ export async function playNotificationTone(
 export const playMessageTone = (context: AudioContext) => playNotificationTone(context, 'standard');
 
 let previewAudioContext: AudioContext | null = null;
-export function previewSound(sound: NotificationSoundType, volumePercent = 80) {
+const customBuffers = new WeakMap<AudioContext, { version: string; buffer: Promise<AudioBuffer> }>();
+export async function playSelectedSound(context: AudioContext, sound: NotificationSoundType, volumePercent: number, version?: string | null) {
+  if (volumePercent <= 0) return;
+  if (sound !== 'custom' || !version) return playNotificationTone(context, sound === 'custom' ? 'standard' : sound, volumePercent);
+  await context.resume();
+  let cached = customBuffers.get(context);
+  if (!cached || cached.version !== version) {
+    const buffer = fetch(`/api/chats/preferences/sound/file?v=${encodeURIComponent(version)}`, { credentials: 'include' })
+      .then(async (response) => { if (!response.ok) throw new Error('Eigener Sound konnte nicht geladen werden.'); return context.decodeAudioData(await response.arrayBuffer()); });
+    cached = { version, buffer }; customBuffers.set(context, cached);
+  }
+  let buffer: AudioBuffer;
+  try { buffer = await cached.buffer; } catch (error) { customBuffers.delete(context); throw error; }
+  const source = context.createBufferSource();
+  const gain = context.createGain();
+  source.buffer = buffer;
+  gain.gain.setValueAtTime(Math.max(0, Math.min(100, volumePercent)) / 100, context.currentTime);
+  source.connect(gain).connect(context.destination);
+  source.onended = () => { source.disconnect(); gain.disconnect(); };
+  source.start();
+  source.stop(context.currentTime + Math.min(buffer.duration, 10));
+}
+export async function previewSound(sound: NotificationSoundType, volumePercent = 80, version?: string | null) {
   if (!previewAudioContext && 'AudioContext' in window) {
     previewAudioContext = new AudioContext();
   }
   if (!previewAudioContext) return;
-  void previewAudioContext.resume().then(() => {
-    if (previewAudioContext) return playNotificationTone(previewAudioContext, sound, volumePercent);
-  }).catch(() => {});
+  await playSelectedSound(previewAudioContext, sound, volumePercent, version);
+}
+
+export function deliverNotification(options: {
+  preferences: UserNotificationPreferences; notify: NotifyFn; audio?: AudioContext | null;
+  kind: 'message' | 'sanction' | 'info'; title: string; body: string; tag: string;
+  icon?: string; onClick?: () => void;
+}) {
+  const { preferences, notify, kind, title, body, tag, icon, onClick } = options;
+  notify({ kind, title, subtitle: body, duration: 8000, onClick });
+  // Playback and native permission failures must never suppress the internal popup.
+  if (preferences.notificationSoundEnabled) {
+    const play = options.audio
+      ? playSelectedSound(options.audio, preferences.notificationSound, preferences.notificationSoundVolume, preferences.customSoundVersion)
+      : previewSound(preferences.notificationSound, preferences.notificationSoundVolume, preferences.customSoundVersion);
+    void play.catch(() => {});
+  }
+  if (preferences.desktopNotificationsEnabled) void sendDesktopNotification({ title: 'OUROBOROS VERWALTUNG', body: `${title}\n${body}`, tag, icon, onClick });
 }
 
 // Environment detection: Check if running inside Tauri native desktop app
@@ -238,11 +278,12 @@ export async function sendDesktopNotification(options: DesktopNotificationOption
   if (isTauriEnv()) {
     try {
       const win = window as unknown as {
+        __TAURI_INTERNALS__?: { invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> };
         __TAURI__?: {
           notification?: {
             isPermissionGranted?: () => Promise<boolean>;
             requestPermission?: () => Promise<string>;
-            sendNotification?: (options: { title: string; body?: string }) => Promise<void>;
+            sendNotification?: (options: { title: string; body?: string; silent?: boolean }) => Promise<void>;
           };
           core?: {
             invoke?: (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
@@ -264,39 +305,46 @@ export async function sendDesktopNotification(options: DesktopNotificationOption
           await tauriNotification.sendNotification({
             title: options.title,
             body: options.body,
+            silent: true,
           });
           return;
         }
-      } else if (win.__TAURI__?.core?.invoke) {
+      } else if (win.__TAURI__?.core?.invoke || win.__TAURI_INTERNALS__?.invoke) {
         // Try invoking plugin notification command if exposed
         try {
-          await win.__TAURI__.core.invoke('plugin:notification|notify', {
+          const invoke = win.__TAURI__?.core?.invoke ?? win.__TAURI_INTERNALS__!.invoke!;
+          if (!(await invoke('plugin:notification|is_permission_granted'))) {
+            if ((await invoke('plugin:notification|request_permission')) !== 'granted') return;
+          }
+          await invoke('plugin:notification|notify', {
             options: {
               title: options.title,
               body: options.body,
+              silent: true,
             },
           });
           return;
         } catch {
-          /* Fallback if invoke fails */
+          /* Native bridge unavailable: retain the internal popup and app sound. */
         }
       }
     } catch {
-      /* Fallback to web notification if tauri call fails */
+      /* Native notifications may be unavailable or blocked. */
     }
+    return;
   }
 
   // Browser Notification API
   if (
     'Notification' in window &&
-    Notification.permission === 'granted' &&
-    (document.hidden || !document.hasFocus())
+    Notification.permission === 'granted'
   ) {
     try {
       const notification = new Notification(options.title, {
         body: options.body,
         tag: options.tag,
         icon: options.icon,
+        silent: true,
       });
       if (options.onClick) {
         notification.onclick = () => {

@@ -45,7 +45,7 @@ export async function prepareChatMedia(file: Express.Multer.File) {
         file.buffer.includes(Buffer.from('soun')) &&
         !file.buffer.includes(Buffer.from('vide'))) ||
       (['audio/wav', 'audio/x-wav'].includes(declared) && type.mime === 'audio/wav') ||
-      (declared === 'audio/ogg' && ['audio/ogg', 'audio/opus'].includes(type.mime)) ||
+      (declared === 'audio/ogg' && ['audio/ogg', 'audio/opus'].includes(type.mime.split(';')[0].trim())) ||
       (declared === type.mime && ['audio/mpeg', 'audio/flac'].includes(declared)));
   if (!chatAudioTypes.includes(declared) || !matches)
     throw new AppError(

@@ -4,14 +4,36 @@ import { useAuth } from '../context/Auth';
 import { useQuery } from '../hooks/useQuery';
 import { useToast } from '../context/Toast';
 import { useMessenger } from '../context/Messenger';
-import { patch } from '../services/api';
-import { previewSound, isTauriEnv, type NotificationSoundType } from '../services/message-notifications';
-import { ErrorState, PageHeading, Skeleton, Spinner } from '../components/UI';
+import { api, patch } from '../services/api';
+import { deliverNotification, previewSound, isTauriEnv, type NotificationSoundType } from '../services/message-notifications';
+import { Confirm, ErrorState, PageHeading, Skeleton, Spinner } from '../components/UI';
 
 export function SettingsPage() {
   const { can } = useAuth();
   const notify = useToast();
-  const { preferences, updatePreferences, saving: prefsSaving } = useMessenger();
+  const { preferences, updatePreferences, refreshPreferences, saving: prefsSaving } = useMessenger();
+  const [soundBusy, setSoundBusy] = useState(false);
+  const [removeSound, setRemoveSound] = useState(false);
+  async function uploadSound(file?: File) {
+    if (!file || soundBusy) return;
+    if (file.size > 1024 * 1024 || !/\.(mp3|wav|ogg)$/i.test(file.name)) { notify('Bitte MP3, WAV oder OGG bis 1 MB auswählen.', true); return; }
+    setSoundBusy(true);
+    try {
+      const body = new FormData(); body.append('file', file);
+      await api('/chats/preferences/sound', { method: 'POST', body });
+      await refreshPreferences(); notify('Eigener Sound gespeichert.');
+    } catch (error) { notify((error as Error).message, true); }
+    finally { setSoundBusy(false); }
+  }
+  async function deleteSound() {
+    if (soundBusy) return;
+    setSoundBusy(true);
+    try {
+      await api('/chats/preferences/sound', { method: 'DELETE' });
+      await refreshPreferences(); setRemoveSound(false); notify('Eigener Sound entfernt. Standard ist ausgewählt.');
+    } catch (error) { notify((error as Error).message, true); }
+    finally { setSoundBusy(false); }
+  }
 
   // Desktop notifications permission state
   const [permissionState, setPermissionState] = useState<NotificationPermission>(() => {
@@ -170,6 +192,7 @@ export function SettingsPage() {
                         <option value="bell">Glocke</option>
                         <option value="minimal">Minimal</option>
                         <option value="digital">Digital</option>
+                        {preferences.customSoundVersion && <option value="custom">Eigener Sound</option>}
                       </select>
                     </div>
                   </div>
@@ -211,10 +234,11 @@ export function SettingsPage() {
                       className="button secondary"
                       style={{ minHeight: 32, padding: '6px 14px', fontSize: 11 }}
                       onClick={() =>
-                        previewSound(
+                        void previewSound(
                           preferences.notificationSound,
                           preferences.notificationSoundVolume ?? 80,
-                        )
+                          preferences.customSoundVersion,
+                        ).catch(() => notify('Sound konnte nicht abgespielt werden. Bitte Audiowiedergabe im Browser erlauben und eine gültige Audiodatei verwenden.', true))
                       }
                     >
                       <Volume2 size={13} />
@@ -226,6 +250,12 @@ export function SettingsPage() {
             </div>
           </div>
 
+          <div>
+            <label htmlFor="custom-notification-sound">{preferences.customSoundName ? 'Sound ersetzen' : 'Eigenen Sound hochladen'}</label>
+            <input id="custom-notification-sound" type="file" accept=".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg" disabled={soundBusy || prefsSaving} onChange={(event) => { void uploadSound(event.target.files?.[0]); event.target.value = ''; }} />
+            <small className="muted">MP3, WAV oder OGG · bis 1 MB · Wiedergabe maximal 10 Sekunden</small>
+            {preferences.customSoundName && <p>Datei: {preferences.customSoundName} <button className="button secondary" disabled={soundBusy || prefsSaving} onClick={() => setRemoveSound(true)}>Eigenen Sound entfernen</button></p>}
+          </div>
           {/* New Messages Toggle */}
           <div className="member-permission-row" style={{ borderBottom: '1px solid var(--line)', paddingBottom: 16 }}>
             <input
@@ -263,9 +293,11 @@ export function SettingsPage() {
               </small>
             </div>
           </div>
+      <button type="button" className="button secondary" disabled={prefsSaving || soundBusy} onClick={() => deliverNotification({ preferences, notify, kind: 'info', title: 'Test-Benachrichtigung', body: 'Benachrichtigungen funktionieren.', tag: `test-${crypto.randomUUID()}` })}>Test-Benachrichtigung senden</button>
         </div>
       </section>
 
+      {removeSound && <Confirm title="Eigenen Sound entfernen?" text="Der eigene Sound wird gelöscht. Anschließend wird Standard verwendet." busy={soundBusy} onClose={() => setRemoveSound(false)} onConfirm={() => void deleteSound()} />}
       {/* Grundeinstellungen (nur mit settings.view Berechtigung) */}
       {canViewSystem && (
         <>

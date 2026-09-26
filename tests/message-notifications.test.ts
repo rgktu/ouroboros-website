@@ -3,6 +3,10 @@ import {
   claimNotification,
   notificationTitle,
   playMessageTone,
+  playSelectedSound,
+  deliverNotification,
+  sendDesktopNotification,
+  type UserNotificationPreferences,
 } from '../client/src/services/message-notifications.js';
 import type { ChatEvent } from '../shared/messenger.js';
 afterEach(() => vi.unstubAllGlobals());
@@ -61,4 +65,47 @@ it('resumes audio before playing the same notification tone', async () => {
   expect(context.resume).toHaveBeenCalledOnce();
   expect(oscillator.start).toHaveBeenCalledTimes(1);
   expect(oscillator.stop).toHaveBeenCalledWith(1.23);
+});
+
+const notificationPreferences: UserNotificationPreferences = {
+  desktopNotificationsEnabled: true, notificationSoundEnabled: true,
+  notificationSound: 'custom', notificationSoundVolume: 20,
+  customSoundVersion: 'personal-sound', messageNotificationsEnabled: true, sanctionNotificationsEnabled: true,
+};
+it('test/message/sanction popup and custom audio remain independent of blocked desktop permission', async () => {
+  const gain = { gain: { setValueAtTime: vi.fn() }, connect: vi.fn(), disconnect: vi.fn() };
+  const source = { buffer: null, connect: vi.fn(() => gain), start: vi.fn(), stop: vi.fn(), disconnect: vi.fn(), onended: null };
+  const context = { resume: vi.fn(async () => {}), decodeAudioData: vi.fn(async () => ({ duration: 1 })), createBufferSource: vi.fn(() => source), createGain: vi.fn(() => gain), currentTime: 0, destination: {} };
+  const desktop = vi.fn(); Object.assign(desktop, { permission: 'denied' });
+  vi.stubGlobal('window', { Notification: desktop }); vi.stubGlobal('Notification', desktop);
+  const fetcher = vi.fn(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(2) })); vi.stubGlobal('fetch', fetcher);
+  const notify = vi.fn();
+  for (const kind of ['info', 'message', 'sanction'] as const) {
+    deliverNotification({ preferences: notificationPreferences, notify, audio: context as unknown as AudioContext, kind, title: 'Test', body: 'Inhalt', tag: kind });
+  }
+  await vi.waitFor(() => expect(source.start).toHaveBeenCalledTimes(3));
+  expect(notify).toHaveBeenCalledTimes(3); expect(desktop).not.toHaveBeenCalled();
+  expect(fetcher).toHaveBeenCalledOnce();
+  expect(gain.gain.setValueAtTime).toHaveBeenCalledWith(0.2, 0);
+  await playSelectedSound(context as unknown as AudioContext, 'custom', 100, 'personal-sound');
+  expect(gain.gain.setValueAtTime).toHaveBeenLastCalledWith(1, 0);
+});
+it('uses native Tauri only, including when native permission is denied', async () => {
+  const desktop = vi.fn(); Object.assign(desktop, { permission: 'granted' });
+  const native = vi.fn(async () => {});
+  const permission = vi.fn(async () => true);
+  vi.stubGlobal('Notification', desktop);
+  vi.stubGlobal('window', { Notification: desktop, __TAURI__: { notification: { isPermissionGranted: permission, sendNotification: native } } });
+  await sendDesktopNotification({ title: 'Test', body: 'Inhalt' });
+  expect(native).toHaveBeenCalledExactlyOnceWith({ title: 'Test', body: 'Inhalt', silent: true });
+  permission.mockResolvedValue(false);
+  await sendDesktopNotification({ title: 'Test' });
+  expect(native).toHaveBeenCalledOnce(); expect(desktop).not.toHaveBeenCalled();
+});
+it('shows one browser desktop notification even while the settings page is focused', async () => {
+  const desktop = vi.fn(); Object.assign(desktop, { permission: 'granted' });
+  vi.stubGlobal('Notification', desktop); vi.stubGlobal('window', { Notification: desktop });
+  await sendDesktopNotification({ title: 'Test', body: 'Inhalt' });
+  expect(desktop).toHaveBeenCalledOnce();
+  expect(desktop).toHaveBeenCalledWith('Test', expect.objectContaining({ silent: true }));
 });

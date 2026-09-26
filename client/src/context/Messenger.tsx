@@ -15,9 +15,7 @@ import { api, patch } from '../services/api';
 import {
   claimNotification,
   notificationTitle,
-  playNotificationTone,
-  playMessageTone,
-  sendDesktopNotification,
+  deliverNotification,
   type NotificationSoundType,
   type UserNotificationPreferences,
 } from '../services/message-notifications';
@@ -30,6 +28,7 @@ interface MessengerState {
   saving: boolean;
   preferences: UserNotificationPreferences;
   refresh: () => Promise<void>;
+  refreshPreferences: () => Promise<void>;
   setSound: (value: boolean) => Promise<void>;
   updatePreferences: (updates: Partial<UserNotificationPreferences>) => Promise<void>;
   incoming: (events: ChatEvent[]) => Promise<void>;
@@ -103,45 +102,17 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
         known.current.add(event.id);
         const prefs = preferencesRef.current;
         if (!prefs.messageNotificationsEnabled || !(await claimNotification(userId, event.id))) continue;
-        // Sound
-        if (prefs.notificationSoundEnabled) {
-          if (!audio.current && 'AudioContext' in window) audio.current = new AudioContext();
-          if (audio.current) void playNotificationTone(audio.current, prefs.notificationSound, prefs.notificationSoundVolume).catch(() => {});
-        }
-
         const channelTarget = `/messages/${event.kind === 'DIRECT' ? event.channelId : event.channelKey.toLowerCase()}`;
         const title = notificationTitle(event);
         const preview = event.kind === 'DIRECT'
           ? `Neue Direktnachricht von ${event.authorName}`
           : `Neue Nachricht in #${event.name} von ${event.authorName}`;
 
-        // App-internal toast popup (bottom-right)
-        if (prefs.messageNotificationsEnabled) {
-          notify({
-            kind: 'message',
-            title,
-            subtitle: event.preview ? `${event.authorName}: ${event.preview}` : preview,
-            duration: 6000,
-            onClick: () => {
-              navigateRef.current(channelTarget);
-            },
-          });
-        }
-
-        // Native desktop notification (Tauri native or Browser)
-        if (prefs.desktopNotificationsEnabled) {
-          void sendDesktopNotification({
-            title: 'OUROBOROS VERWALTUNG',
-            body: event.kind === 'DIRECT'
-              ? `Neue Nachricht von ${event.authorName}`
-              : `Neue Nachricht in #${event.name} von ${event.authorName}`,
-            tag: event.id,
-            icon: logo,
-            onClick: () => {
-              navigateRef.current(channelTarget);
-            },
-          });
-        }
+        deliverNotification({
+          preferences: prefs, notify, audio: audio.current, kind: 'message', title,
+          body: event.preview ? `${event.authorName}: ${event.preview}` : preview,
+          tag: event.id, icon: logo, onClick: () => navigateRef.current(channelTarget),
+        });
       }
     },
     [userId],
@@ -212,6 +183,7 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
             desktopNotificationsEnabled: p.desktopNotificationsEnabled ?? true,
             notificationSoundEnabled: p.notificationSoundEnabled ?? p.messageSound ?? true,
             notificationSound: p.notificationSound ?? 'standard',
+            customSoundName: p.customSoundName, customSoundVersion: p.customSoundVersion,
             notificationSoundVolume: p.notificationSoundVolume ?? 80,
             messageNotificationsEnabled: p.messageNotificationsEnabled ?? true,
             sanctionNotificationsEnabled: p.sanctionNotificationsEnabled ?? true,
@@ -251,6 +223,7 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
         desktopNotificationsEnabled: saved.desktopNotificationsEnabled ?? next.desktopNotificationsEnabled,
         notificationSoundEnabled: saved.notificationSoundEnabled ?? next.notificationSoundEnabled,
         notificationSound: saved.notificationSound ?? next.notificationSound,
+        customSoundName: saved.customSoundName, customSoundVersion: saved.customSoundVersion,
         notificationSoundVolume: saved.notificationSoundVolume ?? next.notificationSoundVolume,
         messageNotificationsEnabled: saved.messageNotificationsEnabled ?? next.messageNotificationsEnabled,
         sanctionNotificationsEnabled: saved.sanctionNotificationsEnabled ?? next.sanctionNotificationsEnabled,
@@ -265,6 +238,11 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  async function refreshPreferences() {
+    const next = await api<UserNotificationPreferences>('/chats/preferences');
+    preferencesRef.current = next;
+    setPreferences(next);
+  }
   async function setSound(value: boolean) {
     await updatePreferences({ notificationSoundEnabled: value, messageSound: value });
   }
@@ -280,6 +258,7 @@ export function MessengerProvider({ children }: { children: ReactNode }) {
         refresh,
         setSound,
         updatePreferences,
+        refreshPreferences,
         incoming,
         rememberChannel,
       }}
