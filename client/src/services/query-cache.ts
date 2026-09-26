@@ -123,6 +123,7 @@ export function invalidateMutation(path: string) {
       root === '/audit' ||
       root.startsWith(`/options/${resource}`) ||
       (resource === 'sanctions' && root.startsWith('/member-info/my-sanctions')) ||
+      (resource === 'sanction-catalog' && root.startsWith('/member-info/sanctions')) ||
       (resource === 'routes' && root.startsWith('/member-info/routes')) ||
       (['members', 'users'].includes(resource) &&
         (root.startsWith('/member-info/members') ||

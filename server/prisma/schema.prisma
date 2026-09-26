@@ -40,6 +40,7 @@ model UserPermission {
 }
 
 model User {
+  dutySessions DutySession[]
   id                 String           @id @default(uuid()) @db.Uuid
   icName             String
   normalizedName     String           @unique
@@ -560,6 +561,7 @@ model SanctionPayment {
 }
 
 model SanctionCatalogEntry {
+  sortOrder          Int        @default(0)
   id                 String     @id @default(uuid()) @db.Uuid
   name               String
   category           String?
@@ -600,6 +602,7 @@ model MoneyTakerTask {
 }
 
 model Member {
+  dutySessions DutySession[]
   isOnline       Boolean   @default(false)
   onlineSince    DateTime?
   onlineLocation String?
@@ -866,4 +869,20 @@ model LeadershipNote {
   createdBy String?
 
   @@index([status, deletedAt, createdAt])
+}
+
+model DutySession {
+  id              String   @id @default(uuid()) @db.Uuid
+  memberId        String   @db.Uuid
+  member          Member   @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  userId          String   @db.Uuid
+  user            User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  startedAt       DateTime @default(now())
+  endedAt         DateTime?
+  durationSeconds Int?
+  source          String   @default("MANUAL")
+  createdAt       DateTime @default(now())
+
+  @@index([memberId, startedAt])
+  @@index([userId])
 }

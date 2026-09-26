@@ -1,10 +1,11 @@
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { Prisma } from '@prisma/client';
 import { app } from '../server/src/app.js';
 import { db } from '../server/src/database/client.js';
 import { seed } from '../server/prisma/seed.js';
 import { hashPassword } from '../server/src/auth/password.js';
+import { dutyStatistics } from '../server/src/services/duty.js';
 
 const origin = 'http://localhost:5173';
 const password = 'Tasks-Inventory-Test!';
@@ -325,3 +326,68 @@ for (const [channel, recipient] of [
       expect((await actors[1].agent.get(`/api/chats/${channel}/messages`)).status).toBe(403);
   });
 }
+
+it('duty sessions serialize duplicate starts, preserve start on location updates, close and restart', async () => {
+  const path = 'member-info/online';
+  await send(1, 'patch', path, { isOnline: false });
+  await db.dutySession.deleteMany({ where: { memberId: actors[1].memberId } });
+  const responses = await Promise.all([send(1, 'patch', path, { isOnline: true }), send(1, 'patch', path, { isOnline: true })]);
+  expect(responses.map((r) => r.status)).toEqual([200, 200]);
+  const active = await db.dutySession.findFirstOrThrow({ where: { memberId: actors[1].memberId, endedAt: null } });
+  expect(await db.dutySession.count({ where: { memberId: actors[1].memberId } })).toBe(1);
+  await send(1, 'patch', path, { isOnline: true, onlineLocation: 'HQ' });
+  expect((await db.dutySession.findUniqueOrThrow({ where: { id: active.id } })).startedAt).toEqual(active.startedAt);
+  expect((await actors[4].agent.get(`/api/member-info/online/${actors[1].memberId}/sessions`)).status).toBe(200);
+  expect((await send(4, 'patch', `member-info/online/${actors[1].memberId}/sessions`, { durationSeconds: 999 })).status).toBe(404);
+  await send(1, 'patch', path, { isOnline: false });
+  const ended = await db.dutySession.findUniqueOrThrow({ where: { id: active.id } });
+  expect(ended.durationSeconds).toBe(Math.floor((ended.endedAt!.getTime() - ended.startedAt.getTime()) / 1000));
+  await send(1, 'patch', path, { isOnline: true });
+  expect(await db.dutySession.count({ where: { memberId: actors[1].memberId } })).toBe(2);
+  await send(1, 'patch', path, { isOnline: false });
+});
+
+it('duty totals clip midnight/month crossings and running sessions in Berlin after DST', async () => {
+  const memberId = actors[1].memberId;
+  await db.dutySession.deleteMany({ where: { memberId } });
+  for (const [start, end] of [['2026-09-30T21:00:00Z', '2026-10-01T01:00:00Z'], ['2026-10-25T22:00:00Z', '2026-10-26T01:00:00Z']]) {
+    const startedAt = new Date(start), endedAt = new Date(end);
+    await db.dutySession.create({ data: { memberId, userId: actors[1].id, startedAt, endedAt, durationSeconds: (endedAt.getTime() - startedAt.getTime()) / 1000 } });
+  }
+  await db.dutySession.create({ data: { memberId, userId: actors[1].id, startedAt: new Date('2026-10-26T10:00:00Z') } });
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-10-26T11:00:00Z'));
+  try {
+    const result = await dutyStatistics(memberId, 'today', 1);
+    const hours = (key: string) => result.windows.find((item) => item.key === key)!.seconds / 3600;
+    expect(hours('today')).toBe(3);
+    expect(hours('week')).toBe(3);
+    expect(hours('month')).toBe(7);
+    expect(hours('total')).toBe(8);
+    expect(hours('yesterday')).toBe(1);
+    expect(result.total).toBe(2);
+    expect(result.windows.find((item) => item.key === 'today')!.start.toISOString()).toBe('2026-10-25T23:00:00.000Z');
+    expect(result.windows.find((item) => item.key === 'month')!.start.toISOString()).toBe('2026-09-30T22:00:00.000Z');
+  } finally { vi.useRealTimers(); }
+});
+
+it('catalog CRUD and ordering reuse catalog permissions and preserve member read-only access', async () => {
+  const path = 'sanction-catalog';
+  const first = await send(12, 'post', path, { name: 'Katalog Test A', category: 'Sanktion', amount: 20000, measure: '$' });
+  const second = await send(12, 'post', path, { name: 'Katalog Test B', category: 'Bloodout', amount: 100000, measure: 'bis Bloodout' });
+  expect(first.status).toBe(201); expect(second.status).toBe(201);
+  expect((await send(1, 'post', path, { name: 'Unerlaubt' })).status).toBe(403);
+  expect((await send(1, 'post', `${path}/${first.body.id}/move`, { direction: 'down' })).status).toBe(403);
+  const before = (await actors[12].agent.get(`/api/${path}/catalog`)).body.items;
+  const index = before.findIndex((item: { id: string }) => item.id === first.body.id);
+  const direction = index === 0 ? 'down' : 'up';
+  expect((await send(12, 'post', `${path}/${first.body.id}/move`, { direction })).status).toBe(200);
+  const managed = (await actors[12].agent.get(`/api/${path}/catalog`)).body.items;
+  const published = (await actors[1].agent.get('/api/member-info/sanctions/catalog')).body.items;
+  expect(published.map((item: { id: string }) => item.id)).toEqual(managed.filter((item: { status: string }) => item.status === 'AKTIV').map((item: { id: string }) => item.id));
+  expect(managed.findIndex((item: { id: string }) => item.id === first.body.id)).toBe(index + (direction === 'up' ? -1 : 1));
+  expect((await send(12, 'patch', `${path}/${first.body.id}`, { amount: 25000 })).status).toBe(200);
+  const removed = await actors[12].agent.delete(`/api/${path}/${first.body.id}`).set('Origin', origin).set('X-CSRF-Token', actors[12].csrf);
+  expect(removed.status).toBeLessThan(300);
+  expect((await actors[1].agent.get('/api/member-info/sanctions/catalog')).body.items.some((item: { id: string }) => item.id === first.body.id)).toBe(false);
+});

@@ -19,6 +19,7 @@ import { MessengerProvider } from './context/Messenger';
 import { WeeklyContributions } from './pages/WeeklyContributions';
 import { PersonalSanctionsProvider } from './context/PersonalSanctions';
 import { InventoryPage } from './pages/Inventory';
+import { SanctionCatalog } from './pages/SanctionCatalog';
 function Application() {
   const { user, loading } = useAuth();
   const location = useLocation();
@@ -46,6 +47,7 @@ function Application() {
           <Route path="warden" element={<Dashboard area="warden" />} />
           <Route path="money" element={<Dashboard area="money" />} />
           <Route path="contributions" element={<WeeklyContributions />} />
+          <Route path="sanction-catalog" element={<SanctionCatalog administration />} />
           <Route path="inventory" element={<InventoryPage />} />
           <Route path="inventory/:id" element={<InventoryPage />} />
           <Route path="leadership" element={<Dashboard area="leadership" />} />

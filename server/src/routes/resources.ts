@@ -23,6 +23,27 @@ import { recordSanctionPayment } from '../services/records.js';
 import { factionLogosRouter } from './faction-logos.js';
 
 export const resourcesRouter = Router();
+resourcesRouter.get('/sanction-catalog/catalog', requirePermission('sanction-catalog.view'), async (_req, res) => {
+  res.json({ items: await db.sanctionCatalogEntry.findMany({ where: { deletedAt: null }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }) });
+});
+resourcesRouter.post('/sanction-catalog/:id/move', requirePermission('sanction-catalog.manage'), async (req, res) => {
+  const id = idSchema.parse(req.params.id);
+  const { direction } = z.object({ direction: z.enum(['up', 'down']) }).strict().parse(req.body);
+  await db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(999813)`;
+    const rows = await tx.sanctionCatalogEntry.findMany({ where: { deletedAt: null }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], select: { id: true } });
+    const index = rows.findIndex((item) => item.id === id);
+    if (index < 0) throw new AppError(404, 'NOT_FOUND', 'Eintrag nicht gefunden.');
+    const next = index + (direction === 'up' ? -1 : 1);
+    if (next < 0 || next >= rows.length) return;
+    const before = rows.map((item) => item.id);
+    [rows[index], rows[next]] = [rows[next], rows[index]];
+    const ids = rows.map((item) => item.id);
+    await tx.$executeRaw`UPDATE "SanctionCatalogEntry" c SET "sortOrder" = o.n::integer, "updatedAt" = NOW() FROM unnest(${ids}::uuid[]) WITH ORDINALITY AS o(id, n) WHERE c.id = o.id`;
+    await audit(tx, req.user!, { action: 'CATALOG_REORDER', area: 'sanction-catalog', entityType: 'sanction-catalog', entityId: id, description: 'Reihenfolge im Sanktionskatalog geändert.', before, after: ids });
+  });
+  res.json({ ok: true });
+});
 resourcesRouter.use('/factions/:id/logo', factionLogosRouter);
 resourcesRouter.get('/options/:target', async (req, res) => {
   const { q, page } = z

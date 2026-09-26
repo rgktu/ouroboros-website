@@ -7,6 +7,7 @@ import { AppError } from '../utils/errors.js';
 import { storage } from '../services/storage.js';
 import { mediaNotModified } from '../services/media-cache.js';
 import { z } from 'zod';
+import { dutyStatistics, setDuty } from '../services/duty.js';
 
 export const memberInfoRouter = Router();
 const personalSanctionSelect = {
@@ -29,10 +30,12 @@ memberInfoRouter.get('/online', requirePermission('memberInfo.view'), async (req
 });
 memberInfoRouter.patch('/online', requirePermission('memberInfo.view'), async (req, res) => {
   const data = z.object({ isOnline: z.boolean(), onlineLocation: z.string().trim().max(120).default('') }).strict().parse(req.body);
-  const member = await db.member.findFirst({ where: { userId: req.user!.id, deletedAt: null, status: 'AKTIV' }, select: { id: true } });
-  if (!member) throw new AppError(403, 'FORBIDDEN', 'Kein aktives Mitglied mit deinem Konto verknüpft.');
-  await db.$executeRaw`UPDATE "Member" SET "isOnline" = ${data.isOnline}, "onlineSince" = CASE WHEN ${data.isOnline} THEN COALESCE("onlineSince", NOW()) ELSE NULL END, "onlineLocation" = ${data.isOnline ? data.onlineLocation || null : null}, "updatedAt" = NOW() WHERE "id" = ${member.id}::uuid AND "userId" = ${req.user!.id}::uuid AND "deletedAt" IS NULL AND "status" = 'AKTIV'`;
+  await setDuty(req.user!.id, data.isOnline, data.onlineLocation);
   res.json({ ok: true });
+});
+memberInfoRouter.get('/online/:id/sessions', requirePermission('memberInfo.view'), async (req, res) => {
+  const { period, page } = z.object({ period: z.enum(['today', 'week', 'month', 'total', 'yesterday', 'seven', 'thirty']).default('today'), page: z.coerce.number().int().min(1).default(1), path: z.string().optional() }).strict().parse(req.query);
+  res.json(await dutyStatistics(idSchema.parse(req.params.id), period, page));
 });
 memberInfoRouter.get('/my-sanctions', requirePermission('info-my-sanctions.view'), async (req, res) => {
   const { page } = z.object({ page: z.coerce.number().int().min(1).default(1), path: z.literal('member-info/my-sanctions').optional() }).strict().parse(req.query);
@@ -89,6 +92,9 @@ memberInfoRouter.get('/members', requirePermission('info-members.view'), async (
     pageSize,
   });
 });
+memberInfoRouter.get('/sanctions/catalog', requirePermission('info-sanctions.view'), async (_req, res) => {
+  res.json({ items: await db.sanctionCatalogEntry.findMany({ where: { deletedAt: null, status: 'AKTIV' }, select: { id: true, name: true, category: true, amount: true, measure: true, description: true, sortOrder: true }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }) });
+});
 memberInfoRouter.get('/sanctions', requirePermission('info-sanctions.view'), async (req, res) => {
   const { page, pageSize, q } = listQuerySchema.parse(req.query);
   const where = {
@@ -108,7 +114,7 @@ memberInfoRouter.get('/sanctions', requirePermission('info-sanctions.view'), asy
         measure: true,
         severity: true,
       },
-      orderBy: [{ category: 'asc' }, { name: 'asc' }, { id: 'asc' }],
+      orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
       skip: (page - 1) * pageSize,
       take: pageSize,
     }),

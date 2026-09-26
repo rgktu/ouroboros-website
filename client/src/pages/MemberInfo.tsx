@@ -16,6 +16,7 @@ import { Attachments } from '../components/Attachments';
 import { ImageViewer } from '../components/ImageViewer';
 import { PersonalSanctions } from './PersonalSanctions';
 import { OnlinePage } from './Online';
+import { SanctionCatalog } from './SanctionCatalog';
 import { usePersonalSanctions } from '../context/PersonalSanctions';
 import {
   Badge,
@@ -72,6 +73,7 @@ export function MemberInfo() {
       </>
     );
   if (section === 'online') return <OnlinePage />;
+  if (section === 'sanctions' && !id) return <SanctionCatalog />;
   if (section === 'routes') return <MemberRoutes key={id ?? 'routes'} id={id} />;
   if (section === 'my-sanctions') return <PersonalSanctions key={id ?? 'my-sanctions'} id={id} />;
   if (
