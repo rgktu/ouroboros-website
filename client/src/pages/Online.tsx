@@ -81,14 +81,23 @@ function DutyDetail({ member, now, onClose }: { member: DutyMember; now: number;
   const selectedWindow = data?.windows.find((item) => item.key === period);
   const seconds = (item: DutyData['windows'][number]) => item.seconds + (item.activeFrom && member.isOnline ? Math.max(0, (now - Date.parse(data!.asOf)) / 1000) : 0);
   return <Modal title={member.name} onClose={onClose} wide>
-    <p className="muted">{member.rankName}</p><p><span className={`duty-dot ${member.isOnline ? 'on' : ''}`} />{member.isOnline ? 'Online' : 'Offline'}{member.isOnline && member.onlineSince ? ` · Seit ${berlinTime(member.onlineSince)}` : ''}</p>
+    <div className="duty-detail">
+    <div className="duty-detail-meta"><span className="muted">{member.rankName}</span><span><span className={`duty-dot ${member.isOnline ? 'on' : ''}`} />{member.isOnline ? 'Online' : 'Offline'}{member.isOnline && member.onlineSince ? ` · Seit ${berlinTime(member.onlineSince)}` : ''}</span></div>
     {error ? <ErrorState message={error} retry={reload} /> : loading ? <Skeleton /> : data && <>
-      <div className="stats-grid">{periods.slice(0, 4).map(([key, label]) => <div className="stat" key={key}><span>{label}</span><strong>{duration(seconds(data.windows.find((item) => item.key === key)!))}</strong></div>)}</div>
+      <div className="duty-detail-stats">{periods.slice(0, 4).map(([key, label]) => {
+        const value = duration(seconds(data.windows.find((item) => item.key === key)!));
+        return <div className="duty-detail-stat" key={key}><span>{label}</span><strong title={value}>{value.replace(' Std. ', 'h ').replace(' Min.', 'm')}</strong></div>;
+      })}</div>
+      <section className="duty-detail-period">
       <h3>SPIELZEIT / DIENSTZEIT</h3>
-      <div className="tabs">{periods.slice(0, 4).map(([key, label]) => <button key={key} className={period === key ? 'active' : ''} onClick={() => { setPeriod(key); setPage(1); }}>{label}</button>)}</div>
-      <select aria-label="Weiterer Zeitraum" value={period} onChange={(event) => { setPeriod(event.target.value); setPage(1); }}>{periods.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
-      <h2>{selectedWindow && duration(seconds(selectedWindow))}</h2><p className="muted">{periods.find(([key]) => key === period)?.[1]} im Dienst</p>
-      <h3>SESSIONS · {periods.find(([key]) => key === period)?.[1]}</h3>
+      <div className="duty-detail-filters">
+        <div className="duty-period-buttons">{periods.slice(0, 4).map(([key, label]) => <button type="button" key={key} aria-pressed={period === key} className={period === key ? 'active' : ''} onClick={() => { setPeriod(key); setPage(1); }}>{label}</button>)}</div>
+        <select aria-label="Zeitraum auswählen" value={period} onChange={(event) => { setPeriod(event.target.value); setPage(1); }}>{periods.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
+      </div>
+      <div className="duty-detail-total"><strong>{selectedWindow && duration(seconds(selectedWindow))}</strong><span className="muted">{periods.find(([key]) => key === period)?.[1]} im Dienst</span></div>
+      </section>
+      <section className="duty-detail-history">
+      <h3>SESSIONS <span className="muted">· {periods.find(([key]) => key === period)?.[1]}</span></h3>
       {data.items.map((item) => {
         const end = Math.min(item.endedAt ? Date.parse(item.endedAt) : now, period === 'yesterday' ? Date.parse(selectedWindow!.end) : now);
         const start = Math.max(Date.parse(item.startedAt), Date.parse(selectedWindow!.start));
@@ -96,6 +105,8 @@ function DutyDetail({ member, now, onClose }: { member: DutyMember; now: number;
       })}
       {!data.items.length && <Empty title="Keine Sessions" text="Für diesen Zeitraum ist keine Dienstzeit gespeichert." />}
       <Pagination page={page} total={data.total} pageSize={data.pageSize} onChange={setPage} />
+      </section>
     </>}
+    </div>
   </Modal>;
 }
