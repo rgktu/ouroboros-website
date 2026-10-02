@@ -10,11 +10,13 @@ import {
 } from '../../../shared/permissions.js';
 import { AppError } from '../utils/errors.js';
 import { audit } from './audit.js';
+import { demandMutableAccount } from './protected-account.js';
 
 const select = {
   id: true,
   icName: true,
   rankId: true,
+  isProtected: true,
   rank: { select: { permissions: { select: { permissionName: true } } } },
   permissions: { select: { permissionName: true, allowed: true } },
 } as const;
@@ -23,6 +25,7 @@ function describe(user: NonNullable<Awaited<ReturnType<typeof find>>>) {
     id: user.id,
     icName: user.icName,
     rank: user.rankId,
+    isProtected: user.isProtected,
     rankPermissions: user.rank.permissions.map((p) => p.permissionName),
     additionalPermissions: user.permissions
       .filter((p) => p.allowed)
@@ -70,6 +73,7 @@ export async function setUserPermissions(actor: SessionUser, id: string, input: 
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'user:' + id}))`;
     const before = await tx.user.findUnique({ where: { id }, select });
     if (!before) throw new AppError(404, 'NOT_FOUND', 'Verknüpfter Zugang nicht gefunden.');
+    demandMutableAccount(before);
     const previous = describe(before).additionalPermissions;
     const previousDenied = describe(before).deniedPermissions;
     const denied = [...new Set(deniedPermissions ?? previousDenied)].sort();

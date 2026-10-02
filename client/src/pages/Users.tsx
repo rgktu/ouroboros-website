@@ -35,6 +35,7 @@ interface User {
   rankId: number;
   status: string;
   mustChangePassword: boolean;
+  isProtected: boolean;
   note: string | null;
   lastLogin: string | null;
   createdAt: string;
@@ -235,7 +236,10 @@ export function UsersPage() {
                 </div>
               </dl>
               <MemberPermissions userId={selected.id} />
-              {manage && (
+              {selected.isProtected && (
+                <p className="form-hint">Geschützter Administratorzugang. Verwaltung und Sperrung sind deaktiviert.</p>
+              )}
+              {manage && !selected.isProtected && (
                 <div className="account-actions">
                   <button className="button secondary" onClick={() => setEdit(true)}>
                     <Pencil size={16} />

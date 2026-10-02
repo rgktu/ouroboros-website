@@ -41,7 +41,7 @@ export async function seed() {
     await db.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(812812)`;
       if (await tx.user.count()) return;
-      const user = await tx.user.create({ data: { icName, normalizedName: normalizeName(icName), passwordHash, rankId: 12, mustChangePassword: true } });
+      const user = await tx.user.create({ data: { icName, normalizedName: normalizeName(icName), passwordHash, rankId: 12, mustChangePassword: true, isProtected: normalizeName(icName) === 'jordann blackwood' } });
       await audit(tx, null, { action: 'ACCOUNT_CREATE', area: 'users', entityType: 'users', entityId: user.id, description: `Erster Leadership-Zugang für ${icName} angelegt.` });
     }, { maxWait: 30000, timeout: 60000 });
   }

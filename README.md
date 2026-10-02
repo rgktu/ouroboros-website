@@ -83,6 +83,8 @@ Nur wenn noch kein Account existiert, wird `INITIAL_ADMIN_NAME` mit Rang 12 ange
 
 Für den ersten lokalen Zugang ist **Jordann Blackwood** vorgesehen. Sein Passwort ist weder im Repository noch in dieser README hinterlegt.
 
+Jordann Blackwoods Zugang ist als geschützter Administrator mit Rang 12 eingerichtet. Andere Benutzer können ihn weder bearbeiten noch sperren, sein Passwort zurücksetzen, seine Sitzungen beenden oder seine Berechtigungen ändern. Der Schutz ist am Konto gespeichert und kann über die API nicht geändert werden. Eigene Passwortänderungen und Abmelden bleiben möglich.
+
 ## Development
 
 ```sh

@@ -16,6 +16,7 @@ interface PermissionState {
   id: string;
   icName: string;
   rank: number;
+  isProtected: boolean;
   rankPermissions: string[];
   additionalPermissions: string[];
   deniedPermissions: string[];
@@ -122,6 +123,7 @@ function PermissionForm({ data, onSaved }: { data: PermissionState; onSaved: () 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const self = user!.id === data.id;
+  const readOnly = self || data.isProtected;
   const changed = permissionNames.some((p) => (overrides[p] ?? 'rank') !== (initial[p] ?? 'rank'));
   const effective = {
     permissions: resolvePermissions(
@@ -133,7 +135,7 @@ function PermissionForm({ data, onSaved }: { data: PermissionState; onSaved: () 
   };
   async function save(e: FormEvent) {
     e.preventDefault();
-    if (self || busy || !changed) return;
+    if (readOnly || busy || !changed) return;
     setBusy(true);
     setError('');
     try {
@@ -158,7 +160,7 @@ function PermissionForm({ data, onSaved }: { data: PermissionState; onSaved: () 
         <select
           aria-label={`${label}: ${name.endsWith('.view') ? 'Ansehen' : name.endsWith('.lookup') ? 'Auswählen' : 'Bearbeiten'}`}
           value={value}
-          disabled={self || busy}
+          disabled={readOnly || busy}
           onChange={(e) => setOverrides((previous) => ({ ...previous, [name]: e.target.value }))}
         >
           <option value="rank">Rang-Standard ({byRank ? 'erlaubt' : 'kein Zugriff'})</option>
@@ -187,7 +189,10 @@ function PermissionForm({ data, onSaved }: { data: PermissionState; onSaved: () 
         Sperre vor Freigabe vor Rang-Standard. Bearbeiten benötigt auch Ansehen. „Rang-Standard“
         entfernt die individuelle Ausnahme.
       </p>
-      {self && (
+      {data.isProtected && (
+        <p className="form-hint">Die Berechtigungen dieses geschützten Administratorzugangs können nicht geändert werden.</p>
+      )}
+      {self && !data.isProtected && (
         <p className="form-hint">Die eigenen Berechtigungen können hier nicht geändert werden.</p>
       )}
       {groups.map((group, index) => (
@@ -233,7 +238,7 @@ function PermissionForm({ data, onSaved }: { data: PermissionState; onSaved: () 
           {error}
         </p>
       )}
-      {!self && (
+      {!readOnly && (
         <button className="button primary" disabled={busy || !changed}>
           {busy && <Spinner />}Berechtigungen speichern
         </button>

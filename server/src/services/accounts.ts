@@ -7,6 +7,7 @@ import { delegablePermissions, expandAdditionalPermissions, type SessionUser } f
 import { audit } from './audit.js';
 import { AppError } from '../utils/errors.js';
 import { can } from '../permissions/access.js';
+import { demandMutableAccount } from './protected-account.js';
 
 export const publicUser = {
   id: true,
@@ -14,6 +15,7 @@ export const publicUser = {
   rankId: true,
   status: true,
   mustChangePassword: true,
+  isProtected: true,
   createdAt: true,
   updatedAt: true,
   lastLogin: true,
@@ -80,6 +82,7 @@ export async function changeAccount(actor: SessionUser, id: string, input: unkno
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(812812)`;
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'user:' + id}))`;
     const before = await tx.user.findUniqueOrThrow({ where: { id }, select: publicUser });
+    demandMutableAccount(before);
     const previousPermissions = await tx.userPermission.findMany({ where: { userId: id } });
     const permissions = body.permissions === undefined ? undefined : expandAdditionalPermissions([
       ...previousPermissions.filter((p) => p.allowed).map((p) => p.permissionName).filter((name) => !delegablePermissions.includes(name)),
@@ -143,6 +146,7 @@ export async function accountAction(actor: SessionUser, id: string, action: stri
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(812812)`;
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'user:' + id}))`;
     const before = await tx.user.findUniqueOrThrow({ where: { id }, select: publicUser });
+    demandMutableAccount(before);
     if (action === 'disable' && before.rankId >= 10 && before.status === 'AKTIV')
       await protectLastLeader(tx);
     const after = await tx.user.update({

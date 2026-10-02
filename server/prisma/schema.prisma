@@ -49,6 +49,7 @@ model User {
   rank               Rank             @relation(fields: [rankId], references: [id])
   status             String           @default("AKTIV")
   mustChangePassword Boolean          @default(true)
+  isProtected        Boolean          @default(false)
   note               String?
   createdBy          String?
   lastLogin          DateTime?
