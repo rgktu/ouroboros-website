@@ -1,6 +1,6 @@
 # OUROBOROS
 
-![OUROBOROS – Projektvorschau](assets/ouroboros-preview.png)
+![OUROBOROS – Projektvorschau](ouroboros-preview.png)
 
 # OUROBOROS VERWALTUNG
 
