@@ -1,3 +1,7 @@
+# OUROBOROS
+
+![OUROBOROS – Projektvorschau](assets/ouroboros-preview.png)
+
 # OUROBOROS VERWALTUNG
 
 Internes Verwaltungssystem für eine fiktive Organisation in Los Santos. React, TypeScript, Express, PostgreSQL und Prisma; deutsche Oberfläche in Schwarz und Gold. Alle Geschäftsdaten werden auf dem Server gespeichert. Es gibt keine öffentliche Registrierung und keine lokale Ersatzdatenbank.
