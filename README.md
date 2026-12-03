@@ -1,4 +1,5 @@
 # OUROBOROS
+[zurzeit deaktiviert]
 
 ![OUROBOROS – Projektvorschau](ouroboros-preview.png)
 
